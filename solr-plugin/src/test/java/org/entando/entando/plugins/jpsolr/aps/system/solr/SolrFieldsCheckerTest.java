@@ -30,7 +30,8 @@ import java.util.stream.Collectors;
 import org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrFields;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SolrFieldsCheckerTest {
 
@@ -171,9 +172,9 @@ class SolrFieldsCheckerTest {
         // Closes the final "instanceof BooleanAttribute" false outcome of
         // isIndexableAttributeField: an attribute that is neither IndexableAttributeInterface,
         // Date, Number nor Boolean must not produce a field.
-        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
-        Mockito.when(unsupported.isSimple()).thenReturn(true);
-        Mockito.when(unsupported.getName()).thenReturn("unsupported");
+        AttributeInterface unsupported = mock(AttributeInterface.class);
+        when(unsupported.isSimple()).thenReturn(true);
+        when(unsupported.getName()).thenReturn("unsupported");
 
         SolrFieldsChecker checker = this.checker(List.of(unsupported), lang("en"));
 
@@ -186,9 +187,9 @@ class SolrFieldsCheckerTest {
         // Defensive branch of checkComplexAttributeChildren: an attribute that reports
         // isSimple()==false but is not an AbstractComplexAttribute (unlike every real
         // Composite/List attribute) must be skipped rather than throw a ClassCastException.
-        AttributeInterface fakeComplexAttribute = Mockito.mock(AttributeInterface.class);
-        Mockito.when(fakeComplexAttribute.isSimple()).thenReturn(false);
-        Mockito.when(fakeComplexAttribute.getName()).thenReturn("fake");
+        AttributeInterface fakeComplexAttribute = mock(AttributeInterface.class);
+        when(fakeComplexAttribute.isSimple()).thenReturn(false);
+        when(fakeComplexAttribute.getName()).thenReturn("fake");
 
         SolrFieldsChecker checker = this.checker(List.of(fakeComplexAttribute), lang("en"));
 
@@ -282,7 +283,7 @@ class SolrFieldsCheckerTest {
     private List<String> fieldNames(SolrFieldsChecker checker) {
         return checker.checkFields().getFieldsToAdd().stream()
                 .map(field -> (String) field.get(SolrFields.SOLR_FIELD_NAME))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     private Map<String, ?> fieldsToAdd(SolrFieldsChecker checker, String fieldName) {

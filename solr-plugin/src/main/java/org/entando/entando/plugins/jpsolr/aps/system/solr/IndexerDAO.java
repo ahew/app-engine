@@ -155,7 +155,7 @@ public class IndexerDAO implements ISolrIndexerDAO {
             for (ITreeNode category : categories) {
                 this.extractCategoryCodes(category, codes);
             }
-            codes.stream().forEach(c -> document.addField(SolrFields.SOLR_CONTENT_CATEGORY_FIELD_NAME, c));
+            codes.forEach(c -> document.addField(SolrFields.SOLR_CONTENT_CATEGORY_FIELD_NAME, c));
         }
     }
 

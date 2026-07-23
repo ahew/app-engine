@@ -58,6 +58,9 @@ public class AdvContentFacetManager implements IAdvContentFacetManager {
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("[a-zA-Z0-9_.:,-]+");
     private static final Pattern INJECTION_PATTERN = Pattern.compile("\\$\\{|%24%7B", Pattern.CASE_INSENSITIVE);
 
+    private static final String INVALID_PARAMETER_CODE = "INVALID_PARAMETER";
+    private static final String INVALID_PARAMETER_MESSAGE_KEY = "parameter.invalid";
+
     private final ICategoryManager categoryManager;
     private final ICmsSearchEngineManager searchEngineManager;
     private final IAuthorizationManager authorizationManager;
@@ -218,8 +221,8 @@ public class AdvContentFacetManager implements IAdvContentFacetManager {
         if (FilterOperator.GREATER.getValue().equalsIgnoreCase(operator)
                 || FilterOperator.LOWER.getValue().equalsIgnoreCase(operator)) {
             logger.warn("Rejected range operator '{}' on boolean filter in field '{}'", operator, fieldPrefix);
-            bindingResult.rejectValue(null, "INVALID_PARAMETER",
-                    new Object[]{fieldPrefix + ".operator"}, "parameter.invalid");
+            bindingResult.rejectValue(null, INVALID_PARAMETER_CODE,
+                    new Object[]{fieldPrefix + ".operator"}, INVALID_PARAMETER_MESSAGE_KEY);
         }
         rejectIfNotStrictBoolean(filter.getValue(), fieldPrefix + ".value", bindingResult);
         if (null != filter.getAllowedValues()) {
@@ -236,8 +239,8 @@ public class AdvContentFacetManager implements IAdvContentFacetManager {
         }
         if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
             logger.warn("Rejected non-boolean value in field '{}': '{}'", field, value);
-            bindingResult.rejectValue(null, "INVALID_PARAMETER",
-                    new Object[]{field}, "parameter.invalid");
+            bindingResult.rejectValue(null, INVALID_PARAMETER_CODE,
+                    new Object[]{field}, INVALID_PARAMETER_MESSAGE_KEY);
         }
     }
 
@@ -248,8 +251,8 @@ public class AdvContentFacetManager implements IAdvContentFacetManager {
         }
         if (!SAFE_IDENTIFIER.matcher(value).matches()) {
             logger.warn("Rejected unsafe identifier in field '{}': '{}'", field, value);
-            bindingResult.rejectValue(null, "INVALID_PARAMETER",
-                    new Object[]{field}, "parameter.invalid");
+            bindingResult.rejectValue(null, INVALID_PARAMETER_CODE,
+                    new Object[]{field}, INVALID_PARAMETER_MESSAGE_KEY);
         }
     }
 
@@ -260,8 +263,8 @@ public class AdvContentFacetManager implements IAdvContentFacetManager {
         }
         if (INJECTION_PATTERN.matcher(value).find()) {
             logger.warn("Rejected injection pattern in field '{}': '{}'", field, value);
-            bindingResult.rejectValue(null, "INVALID_PARAMETER",
-                    new Object[]{field}, "parameter.invalid");
+            bindingResult.rejectValue(null, INVALID_PARAMETER_CODE,
+                    new Object[]{field}, INVALID_PARAMETER_MESSAGE_KEY);
         }
     }
 

@@ -27,9 +27,10 @@ import org.mockito.Mock;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 
-import org.mockito.Mockito;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,13 +51,13 @@ class ResourceManagerTest {
     private ResourceManager resourceManager;
 
     @BeforeEach
-    public void setUp() throws Exception {
-        AttachResource mockAttachResource = Mockito.mock(AttachResource.class);
-        Mockito.lenient().when(mockAttachResource.getType()).thenReturn("Attach");
-        Mockito.lenient().when(mockAttachResource.getResourcePrototype()).thenReturn(mockAttachResource);
-        ImageResource mockImageResource = Mockito.mock(ImageResource.class);
-        Mockito.lenient().when(mockImageResource.getResourcePrototype()).thenReturn(mockImageResource);
-        Mockito.lenient().when(mockImageResource.getType()).thenReturn("Image");
+    void setUp() throws Exception {
+        AttachResource mockAttachResource = mock(AttachResource.class);
+        lenient().when(mockAttachResource.getType()).thenReturn("Attach");
+        lenient().when(mockAttachResource.getResourcePrototype()).thenReturn(mockAttachResource);
+        ImageResource mockImageResource = mock(ImageResource.class);
+        lenient().when(mockImageResource.getResourcePrototype()).thenReturn(mockImageResource);
+        lenient().when(mockImageResource.getType()).thenReturn("Image");
         Map<String, ResourceInterface> types = new HashMap<>();
         types.put("Image", mockImageResource);
         types.put("Attach", mockAttachResource);
@@ -64,13 +65,14 @@ class ResourceManagerTest {
     }
 
     @Test
-    public void status_should_be_ready_on_init() {
+    void status_should_be_ready_on_init() {
         when(cacheWrapper.getStatus()).thenReturn(IResourceManager.STATUS_READY);
         int status = this.resourceManager.getStatus();
         assertThat(status, is(IResourceManager.STATUS_READY));
     }
 
-    public void createResourceType() {
+    @Test
+    void createResourceType() {
         ResourceInterface type = this.resourceManager.createResourceType("Image");
         Assertions.assertNotNull(type);
         Assertions.assertEquals("Image", type.getType());

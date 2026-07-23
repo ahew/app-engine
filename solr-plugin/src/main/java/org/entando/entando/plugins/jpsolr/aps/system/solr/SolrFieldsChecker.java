@@ -143,8 +143,8 @@ public class SolrFieldsChecker {
     // Date/Number/Text children remain full-text-only (unchanged, matching the baseline Lucene
     // engine). The field name carries the full composite path, e.g. "en_complexAttrName_boolAttrName".
     private void checkComplexAttributeChildren(AttributeInterface attribute, Lang lang, String namePrefix) {
-        if (attribute instanceof AbstractComplexAttribute && !(attribute instanceof ListAttributeInterface)) {
-            for (AttributeInterface child : ((AbstractComplexAttribute) attribute).getAttributes()) {
+        if (attribute instanceof AbstractComplexAttribute complexAttribute && !(attribute instanceof ListAttributeInterface)) {
+            for (AttributeInterface child : complexAttribute.getAttributes()) {
                 this.checkNestedAttribute(child, lang, namePrefix);
             }
         }

@@ -24,10 +24,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -475,7 +477,7 @@ class SearcherDAOTest {
 
         ArgumentCaptor<SolrQuery> queryCaptor = ArgumentCaptor.forClass(SolrQuery.class);
         QueryResponse queryResponse = mockQueryResponse();
-        Mockito.when(solrClient.query(Mockito.any(), queryCaptor.capture())).thenReturn(queryResponse);
+        when(solrClient.query(any(), queryCaptor.capture())).thenReturn(queryResponse);
 
         SolrSearchEngineFilter filterSort = new SolrSearchEngineFilter("created", false);
         SolrSearchEngineFilter filterValue = new SolrSearchEngineFilter("key", true, "value");
@@ -505,7 +507,7 @@ class SearcherDAOTest {
             List<String> allowedGroups, String expectedQuery) throws Exception {
         ArgumentCaptor<SolrQuery> queryCaptor = ArgumentCaptor.forClass(SolrQuery.class);
         QueryResponse queryResponse = mockQueryResponse();
-        Mockito.when(solrClient.query(Mockito.any(), queryCaptor.capture())).thenReturn(queryResponse);
+        when(solrClient.query(any(), queryCaptor.capture())).thenReturn(queryResponse);
 
         searcherDAO.searchFacetedContents(filters, categories, allowedGroups);
 
@@ -516,11 +518,11 @@ class SearcherDAOTest {
     private void mockDefaultLang() {
         Lang lang = new Lang();
         lang.setCode("en");
-        Mockito.when(langManager.getDefaultLang()).thenReturn(lang);
+        when(langManager.getDefaultLang()).thenReturn(lang);
     }
 
     private void mockCategory(String categoryCode) {
-        Mockito.when(treeNodeManager.getNode(categoryCode)).thenReturn(Mockito.mock(ITreeNode.class));
+        when(treeNodeManager.getNode(categoryCode)).thenReturn(mock(ITreeNode.class));
     }
 
     private Date getDate(String date) throws Exception {
@@ -530,9 +532,9 @@ class SearcherDAOTest {
     }
 
     private QueryResponse mockQueryResponse() {
-        QueryResponse queryResponse = Mockito.mock(QueryResponse.class);
+        QueryResponse queryResponse = mock(QueryResponse.class);
         SolrDocumentList documents = new SolrDocumentList();
-        Mockito.when(queryResponse.getResults()).thenReturn(documents);
+        when(queryResponse.getResults()).thenReturn(documents);
         return queryResponse;
     }
 }

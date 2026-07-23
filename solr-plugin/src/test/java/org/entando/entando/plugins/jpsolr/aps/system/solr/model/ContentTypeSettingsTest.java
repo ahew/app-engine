@@ -14,7 +14,8 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -189,9 +190,9 @@ class ContentTypeSettingsTest {
 
         ContentTypeSettings contentTypeSettings = new ContentTypeSettings("NWS", "News");
 
-        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
-        Mockito.when(unsupported.getName()).thenReturn("unsupported");
-        Mockito.when(unsupported.getType()).thenReturn("Unsupported");
+        AttributeInterface unsupported = mock(AttributeInterface.class);
+        when(unsupported.getName()).thenReturn("unsupported");
+        when(unsupported.getType()).thenReturn("Unsupported");
 
         contentTypeSettings.addAttribute(unsupported, Map.of(), getLanguages("en"));
 

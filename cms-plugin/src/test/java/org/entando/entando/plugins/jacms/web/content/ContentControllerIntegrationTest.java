@@ -2333,7 +2333,7 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
 
             batchContentStatusRequest.getCodes().add(newContentId3);
 
-            batchContentStatusRequest.getCodes().stream().forEach(code -> {
+            batchContentStatusRequest.getCodes().forEach(code -> {
                 try {
                     Assertions.assertNotNull(this.contentManager.loadContent(code, false));
                     Assertions.assertNull(this.contentManager.loadContent(code, true));
@@ -2349,7 +2349,7 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
                             .header("Authorization", "Bearer " + accessToken));
             result.andExpect(status().isOk());
 
-            batchContentStatusRequest.getCodes().stream().forEach(code -> {
+            batchContentStatusRequest.getCodes().forEach(code -> {
                 try {
                     Assertions.assertNotNull(this.contentManager.loadContent(code, false));
                     Assertions.assertNotNull(this.contentManager.loadContent(code, true));
@@ -2367,7 +2367,7 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
                             .header("Authorization", "Bearer " + accessToken));
             result.andExpect(status().isOk());
 
-            batchContentStatusRequest.getCodes().stream().forEach(code -> {
+            batchContentStatusRequest.getCodes().forEach(code -> {
                 try {
                     Assertions.assertNotNull(this.contentManager.loadContent(code, false));
                     Assertions.assertNull(this.contentManager.loadContent(code, true));

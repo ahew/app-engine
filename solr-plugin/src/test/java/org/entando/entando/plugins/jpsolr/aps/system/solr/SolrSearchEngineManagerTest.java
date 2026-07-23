@@ -5,6 +5,13 @@ import static com.agiletec.plugins.jacms.aps.system.services.searchengine.ICmsSe
 import static com.agiletec.plugins.jacms.aps.system.services.searchengine.ICmsSearchEngineManager.STATUS_RELOADING_INDEXES_IN_PROGRESS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.agiletec.aps.system.common.entity.model.SmallEntityType;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
@@ -35,7 +42,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,11 +68,11 @@ class SolrSearchEngineManagerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        mockedConstructionSolrClientBuilder = Mockito.mockConstruction(HttpSolrClient.Builder.class,
+        mockedConstructionSolrClientBuilder = mockConstruction(HttpSolrClient.Builder.class,
                 (builder, context) -> {
-                    solrClient = Mockito.mock(HttpSolrClient.class);
-                    Mockito.when(builder.withHttpClient(any())).thenReturn(builder);
-                    Mockito.when(builder.build()).thenReturn(solrClient);
+                    solrClient = mock(HttpSolrClient.class);
+                    when(builder.withHttpClient(any())).thenReturn(builder);
+                    when(builder.build()).thenReturn(solrClient);
                 });
         solrProxy = new SolrProxyTenantAware(
                 langManager, categoryManager, tenantManager, solrHttpClientBuilder
@@ -87,8 +93,8 @@ class SolrSearchEngineManagerTest {
     @Test
     void shouldRollbackIndexStatusIfReloadThreadDoesNotStart() throws Exception {
         solrProxy.getIndexStatus().setValue(STATUS_NEED_TO_RELOAD_INDEXES);
-        try (MockedConstruction<SolrIndexLoaderThread> c = Mockito.mockConstruction(SolrIndexLoaderThread.class,
-                (thread, context) -> Mockito.doThrow(RuntimeException.class).when(thread).start())) {
+        try (MockedConstruction<SolrIndexLoaderThread> c = mockConstruction(SolrIndexLoaderThread.class,
+                (thread, context) -> doThrow(RuntimeException.class).when(thread).start())) {
             Assertions.assertThrows(EntException.class, () -> solrSearchEngineManager.startReloadContentsReferences());
         }
         Assertions.assertEquals(STATUS_NEED_TO_RELOAD_INDEXES, solrProxy.getIndexStatus().getValue());
@@ -97,8 +103,8 @@ class SolrSearchEngineManagerTest {
     @Test
     void shouldSetStatusInProgressIfReloadThreadIsStartedStart() throws Exception {
         solrProxy.getIndexStatus().setValue(STATUS_READY);
-        try (MockedConstruction<SolrIndexLoaderThread> c = Mockito.mockConstruction(SolrIndexLoaderThread.class,
-                (thread, context) -> Mockito.doNothing().when(thread).start())) {
+        try (MockedConstruction<SolrIndexLoaderThread> c = mockConstruction(SolrIndexLoaderThread.class,
+                (thread, context) -> doNothing().when(thread).start())) {
             Assertions.assertNotNull(solrSearchEngineManager.startReloadContentsReferences());
         }
         Assertions.assertEquals(STATUS_RELOADING_INDEXES_IN_PROGRESS, solrProxy.getIndexStatus().getValue());
@@ -114,8 +120,8 @@ class SolrSearchEngineManagerTest {
     @Test
     void shouldReloadByType() throws Exception {
         solrProxy.getIndexStatus().setValue(STATUS_READY);
-        try (MockedConstruction<SolrIndexLoaderThread> c = Mockito.mockConstruction(SolrIndexLoaderThread.class,
-                (thread, context) -> Mockito.doNothing().when(thread).start())) {
+        try (MockedConstruction<SolrIndexLoaderThread> c = mockConstruction(SolrIndexLoaderThread.class,
+                (thread, context) -> doNothing().when(thread).start())) {
             solrSearchEngineManager.startReloadContentsReferencesByType("ART");
         }
         Assertions.assertEquals(STATUS_RELOADING_INDEXES_IN_PROGRESS, solrProxy.getIndexStatus().getValue());
@@ -126,14 +132,14 @@ class SolrSearchEngineManagerTest {
         solrProxy.getIndexStatus().setValue(STATUS_READY);
         NamedList<Object> solrClientResponse = new NamedList<>();
         solrClientResponse.add("fields", List.of());
-        Mockito.when(solrClient.request(Mockito.any(SchemaRequest.Fields.class), eq("entando")))
+        when(solrClient.request(any(SchemaRequest.Fields.class), eq("entando")))
                 .thenReturn(solrClientResponse);
-        try (MockedConstruction<SolrIndexLoaderThread> c = Mockito.mockConstruction(SolrIndexLoaderThread.class,
-                (thread, context) -> Mockito.doNothing().when(thread).start())) {
+        try (MockedConstruction<SolrIndexLoaderThread> c = mockConstruction(SolrIndexLoaderThread.class,
+                (thread, context) -> doNothing().when(thread).start())) {
             solrSearchEngineManager.refreshCmsFields();
         }
-        Mockito.verify(solrClient, Mockito.times(1))
-                .request(Mockito.any(SchemaRequest.MultiUpdate.class), eq("entando"));
+        verify(solrClient, times(1))
+                .request(any(SchemaRequest.MultiUpdate.class), eq("entando"));
     }
 
     /** Exposes the protected {@code addAttribute} so tests can build composite fixtures. */
@@ -157,7 +163,7 @@ class SolrSearchEngineManagerTest {
         // all: this closes buildCurrentFieldConfig's "existing field found" branch, and
         // collectNestedBooleanAttributes' simple/complex child dispatch, boolean/non-boolean leaf
         // dispatch, recursion into a nested Composite, and the top-level Monolist exclusion.
-        Mockito.when(langManager.getLangs()).thenReturn(List.of(lang("en")));
+        when(langManager.getLangs()).thenReturn(List.of(lang("en")));
 
         SimpleOrderedMap<Object> existingField = new SimpleOrderedMap<>();
         existingField.add("name", "en_myComposite_featured");
@@ -165,10 +171,10 @@ class SolrSearchEngineManagerTest {
         existingField.add("multiValued", false);
         NamedList<Object> solrClientResponse = new NamedList<>();
         solrClientResponse.add("fields", List.of(existingField));
-        Mockito.when(solrClient.request(Mockito.any(SchemaRequest.Fields.class), eq("entando")))
+        when(solrClient.request(any(SchemaRequest.Fields.class), eq("entando")))
                 .thenReturn(solrClientResponse);
 
-        Mockito.when(contentManager.getSmallEntityTypes())
+        when(contentManager.getSmallEntityTypes())
                 .thenReturn(List.of(new SmallEntityType("TST", "Test type")));
 
         BooleanAttribute featured = new BooleanAttribute();
@@ -216,7 +222,7 @@ class SolrSearchEngineManagerTest {
         prototype.addAttribute(title);
         prototype.addAttribute(composite);
         prototype.addAttribute(list);
-        Mockito.when(contentManager.createContentType("TST")).thenReturn(prototype);
+        when(contentManager.createContentType("TST")).thenReturn(prototype);
 
         List<ContentTypeSettings> settings = solrSearchEngineManager.getContentTypesSettings();
 
@@ -245,24 +251,24 @@ class SolrSearchEngineManagerTest {
         // Defensive branch of collectNestedBooleanAttributes: an attribute that reports
         // isSimple()==false but is not an AbstractComplexAttribute (unlike every real
         // Composite/List attribute) must be skipped rather than throw a ClassCastException.
-        Mockito.when(langManager.getLangs()).thenReturn(List.of(lang("en")));
+        when(langManager.getLangs()).thenReturn(List.of(lang("en")));
         NamedList<Object> solrClientResponse = new NamedList<>();
         solrClientResponse.add("fields", List.of());
-        Mockito.when(solrClient.request(Mockito.any(SchemaRequest.Fields.class), eq("entando")))
+        when(solrClient.request(any(SchemaRequest.Fields.class), eq("entando")))
                 .thenReturn(solrClientResponse);
 
-        Mockito.when(contentManager.getSmallEntityTypes())
+        when(contentManager.getSmallEntityTypes())
                 .thenReturn(List.of(new SmallEntityType("TST", "Test type")));
 
-        AttributeInterface fakeComplexAttribute = Mockito.mock(AttributeInterface.class);
-        Mockito.when(fakeComplexAttribute.isSimple()).thenReturn(false);
-        Mockito.when(fakeComplexAttribute.getName()).thenReturn("fake");
-        Mockito.when(fakeComplexAttribute.getType()).thenReturn("Fake");
+        AttributeInterface fakeComplexAttribute = mock(AttributeInterface.class);
+        when(fakeComplexAttribute.isSimple()).thenReturn(false);
+        when(fakeComplexAttribute.getName()).thenReturn("fake");
+        when(fakeComplexAttribute.getType()).thenReturn("Fake");
 
         Content prototype = new Content();
         prototype.setTypeCode("TST");
         prototype.addAttribute(fakeComplexAttribute);
-        Mockito.when(contentManager.createContentType("TST")).thenReturn(prototype);
+        when(contentManager.createContentType("TST")).thenReturn(prototype);
 
         List<ContentTypeSettings> settings = solrSearchEngineManager.getContentTypesSettings();
 

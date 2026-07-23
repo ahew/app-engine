@@ -244,9 +244,10 @@ public abstract class AbstractEntityDAO extends AbstractDAO implements IEntityDA
 				return;
 			}
 			boolean composite = (attribute instanceof CompositeAttribute) && !listAncestor;
-			String childPath = composite
-					? ((null == path) ? attribute.getName() : path + "_" + attribute.getName())
-					: null;
+			String childPath = null;
+			if (composite) {
+				childPath = (null == path) ? attribute.getName() : path + "_" + attribute.getName();
+			}
 			boolean childListAncestor = listAncestor || !(attribute instanceof CompositeAttribute);
 			for (int i = 0; i < children.size(); i++) {
 				this.addAttributeSearchRecord(id, children.get(i), childPath, childListAncestor, stat);

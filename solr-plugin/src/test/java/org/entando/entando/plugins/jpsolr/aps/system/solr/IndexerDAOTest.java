@@ -31,14 +31,15 @@ import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.common.SolrInputDocument;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class IndexerDAOTest {
 
     private IndexerDAO newIndexerDAO() {
-        IndexerDAO indexerDAO = new IndexerDAO(Mockito.mock(SolrClient.class), "core");
-        ILangManager langManager = Mockito.mock(ILangManager.class);
-        Mockito.when(langManager.getLangs()).thenReturn(List.of(lang("en")));
+        IndexerDAO indexerDAO = new IndexerDAO(mock(SolrClient.class), "core");
+        ILangManager langManager = mock(ILangManager.class);
+        when(langManager.getLangs()).thenReturn(List.of(lang("en")));
         indexerDAO.setLangManager(langManager);
         return indexerDAO;
     }
@@ -193,10 +194,10 @@ class IndexerDAOTest {
         // top-level dispatch condition: an attribute that is neither IndexableAttributeInterface,
         // Date, Number nor Boolean must be skipped entirely rather than throw.
         Content content = newContent();
-        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
-        Mockito.when(unsupported.isSimple()).thenReturn(true);
-        Mockito.when(unsupported.getName()).thenReturn("unsupported");
-        Mockito.when(unsupported.getValue()).thenReturn("nonNullValue");
+        AttributeInterface unsupported = mock(AttributeInterface.class);
+        when(unsupported.isSimple()).thenReturn(true);
+        when(unsupported.getName()).thenReturn("unsupported");
+        when(unsupported.getValue()).thenReturn("nonNullValue");
         content.addAttribute(unsupported);
 
         SolrInputDocument document = newIndexerDAO().createDocument(content);

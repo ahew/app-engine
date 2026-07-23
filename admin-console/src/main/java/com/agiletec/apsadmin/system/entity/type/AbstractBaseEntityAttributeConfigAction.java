@@ -280,7 +280,7 @@ public class AbstractBaseEntityAttributeConfigAction extends BaseAction implemen
 		try {
 			AttributeInterface attribute = this.getAttributePrototype(attributeTypeCode);
 			return NestedBooleanSearchSupport.isIndexableNestedBoolean(attribute);
-		} catch (Throwable t) {
+		} catch (Exception t) {
 			_logger.error("error in isNestedSearchableOptionSupported", t);
 		}
 		return false;

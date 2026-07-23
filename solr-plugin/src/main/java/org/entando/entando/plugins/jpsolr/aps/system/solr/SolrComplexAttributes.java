@@ -69,8 +69,8 @@ public final class SolrComplexAttributes {
      * {@code getValue()} already coerces {@code null} to {@code false}.
      */
     public static Object solrValue(AttributeInterface attribute) {
-        if (attribute instanceof ThreeStateAttribute) {
-            Boolean value = ((ThreeStateAttribute) attribute).getValue();
+        if (attribute instanceof ThreeStateAttribute threeStateAttribute) {
+            Boolean value = threeStateAttribute.getValue();
             return (null == value) ? "none" : value.toString();
         }
         return ((BooleanAttribute) attribute).getValue();
