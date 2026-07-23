@@ -188,7 +188,7 @@
                                                     </div>
 
                                                 </s:elseif>
-                                                <s:elseif test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState'">
+                                                <s:elseif test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState' || #attribute.type == 'CheckBox'">
                                                     <p>
                                                         <span class="important">
                                                             <s:property value="#attribute.name" />
@@ -378,7 +378,7 @@
                                      value="%{getSearchFormFieldValue(#numberEndInputFieldName)}" />
                     </s:elseif>
                     <s:elseif
-                        test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState'">
+                        test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState' || #attribute.type == 'CheckBox'">
                         <s:set var="booleanInputFieldName">
                             <s:property value="#attribute.name" />_booleanFieldName</s:set>
                         <wpsf:hidden name="%{#booleanInputFieldName}"

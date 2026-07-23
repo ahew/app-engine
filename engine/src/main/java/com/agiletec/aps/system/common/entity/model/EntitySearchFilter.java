@@ -28,6 +28,7 @@ import org.entando.entando.ent.util.EntLogging.EntLogger;
 import org.entando.entando.ent.util.EntLogging.EntLogFactory;
 
 import com.agiletec.aps.system.common.FieldSearchFilter;
+import com.agiletec.aps.system.common.entity.NestedBooleanSearchSupport;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.DateAttribute;
@@ -371,6 +372,11 @@ public class EntitySearchFilter<T> extends FieldSearchFilter implements Serializ
 				AttributeInterface attr = null;
 				if (null != key) {
 					attr = (AttributeInterface) prototype.getAttribute(key);
+					if (null == attr) {
+						// fall back to a Composite-nested boolean referenced by its path key
+						// '<composite>_<boolean>' (top-level attributes always take precedence)
+						attr = NestedBooleanSearchSupport.resolveNestedBooleanByKey(prototype, key);
+					}
 					filter.setKey(key);
 				} else {
 					attr = (AttributeInterface) prototype.getAttributeByRole(roleName);

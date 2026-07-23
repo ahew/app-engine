@@ -16,8 +16,11 @@ package org.entando.entando.plugins.jpsolr.aps.system.solr;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AbstractComplexAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
+import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.DateAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.ListAttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.NumberAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.ThreeStateAttribute;
 import com.agiletec.aps.system.common.searchengine.IndexableAttributeInterface;
 import com.agiletec.aps.system.common.tree.ITreeNode;
 import com.agiletec.aps.system.common.tree.ITreeNodeManager;
@@ -131,7 +134,10 @@ public class IndexerDAO implements ISolrIndexerDAO {
         }
         for (AttributeInterface currentAttribute : entity.getAttributeList()) {
             Object value = currentAttribute.getValue();
-            if (null == value) {
+            // An uninitialized ThreeStateAttribute must still reach indexAttribute so it is
+            // indexed as the literal "none": its getValue() returns null on purpose (the third,
+            // unset state), unlike a plain BooleanAttribute which coerces null to false.
+            if (null == value && !(currentAttribute instanceof ThreeStateAttribute)) {
                 continue;
             }
             for (Lang lang : this.getLangManager().getLangs()) {
@@ -165,12 +171,13 @@ public class IndexerDAO implements ISolrIndexerDAO {
     protected void indexAttribute(SolrInputDocument document, AttributeInterface attribute, Lang lang) {
         attribute.setRenderingLang(lang.getCode());
         if (!attribute.isSimple()) {
-            this.indexComplexAttribute(document, (AbstractComplexAttribute) attribute, lang);
+            this.indexComplexAttribute(document, (AbstractComplexAttribute) attribute, lang,
+                    attribute.getName(), false);
             return;
         }
         if (attribute instanceof IndexableAttributeInterface
-                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute)
-                && attribute.isSearchable())) {
+                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute
+                || attribute instanceof BooleanAttribute) && attribute.isSearchable())) {
             Object valueToIndex = null;
             if (attribute instanceof DateAttribute) {
                 valueToIndex = ((DateAttribute) attribute).getDate();
@@ -179,6 +186,11 @@ public class IndexerDAO implements ISolrIndexerDAO {
                 if (null != valueToIndex) {
                     valueToIndex = ((BigDecimal) valueToIndex).intValue();
                 }
+            } else if (attribute instanceof ThreeStateAttribute) {
+                // Must be tested before BooleanAttribute (ThreeStateAttribute is a subclass).
+                valueToIndex = SolrComplexAttributes.solrValue(attribute);
+            } else if (attribute instanceof BooleanAttribute) {
+                valueToIndex = SolrComplexAttributes.solrValue(attribute);
             } else {
                 valueToIndex = ((IndexableAttributeInterface) attribute).getIndexeableFieldValue();
             }
@@ -204,14 +216,27 @@ public class IndexerDAO implements ISolrIndexerDAO {
     }
 
     private void indexComplexAttribute(SolrInputDocument document, AbstractComplexAttribute complexAttribute,
-            Lang lang) {
+            Lang lang, String namePrefix, boolean withinList) {
+        // Text children are still routed to the full-text "<lang>" field wherever they occur
+        // (including inside lists). Per-attribute boolean fields are created for Composite children
+        // only: once the traversal has entered a List/Monolist, booleans are skipped so the indexer
+        // never writes a field the schema (SolrFieldsChecker) does not create.
+        boolean insideList = withinList || (complexAttribute instanceof ListAttributeInterface);
         for (AttributeInterface attribute : complexAttribute.getAttributes()) {
             attribute.setRenderingLang(lang.getCode());
+            String path = SolrComplexAttributes.appendPath(namePrefix, attribute.getName());
             if (!attribute.isSimple()) {
-                this.indexComplexAttribute(document, (AbstractComplexAttribute) attribute, lang);
+                this.indexComplexAttribute(document, (AbstractComplexAttribute) attribute, lang, path, insideList);
             } else if (attribute instanceof IndexableAttributeInterface){
                 String valueToIndex = ((IndexableAttributeInterface) attribute).getIndexeableFieldValue();
                 this.addFieldForFullTextSearch(document, attribute, lang, valueToIndex);
+            } else if (!insideList
+                    && SolrComplexAttributes.isIndexableCompositeBoolean(attribute)) {
+                // solrValue() never returns null: an unset ThreeStateAttribute becomes the
+                // literal "none", an unset Boolean/CheckBoxAttribute coerces to false.
+                Object valueToIndex = SolrComplexAttributes.solrValue(attribute);
+                String fieldName = lang.getCode().toLowerCase() + "_" + path;
+                this.indexValue(document, fieldName, valueToIndex);
             }
         }
     }
@@ -232,6 +257,7 @@ public class IndexerDAO implements ISolrIndexerDAO {
 
     private void indexValue(SolrInputDocument document, String fieldName, Object valueToIndex) {
         fieldName = fieldName.replace(":", "_");
+        logger.debug("Indexing attribute field '{}' with value '{}'", fieldName, valueToIndex);
         document.addField(fieldName, valueToIndex);
     }
 

@@ -135,6 +135,19 @@
                     </div>
                 </div>
             </s:if>
+            <s:if test="isNestedSearchableOptionSupported(attributeTypeCode)">
+                <div class="form-group">
+                    <div class="col-xs-2 control-label ">
+
+                        <label for="searchable">
+                            <s:text name="Entity.attribute.flag.searchable.full" />
+                        </label>
+                    </div>
+                    <div class="col-xs-10">
+                        <wpsf:checkbox name="searchable" id="searchable" cssClass="bootstrap-switch"/>
+                    </div>
+                </div>
+            </s:if>
 
         </fieldset>
 

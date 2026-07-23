@@ -4,9 +4,11 @@ import static org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrField
 import static org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrFields.SOLR_FIELD_NAME;
 import static org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrFields.SOLR_FIELD_TYPE;
 
+import com.agiletec.aps.system.common.entity.model.attribute.AbstractComplexAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.DateAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.ListAttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.NumberAttribute;
 import com.agiletec.aps.system.common.searchengine.IndexableAttributeInterface;
 import com.agiletec.aps.system.services.lang.Lang;
@@ -95,30 +97,71 @@ public class SolrFieldsChecker {
 
     private void checkAttribute(AttributeInterface attribute, Lang lang) {
         attribute.setRenderingLang(lang.getCode());
-        if (attribute instanceof IndexableAttributeInterface
-                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute)
-                && attribute.isSearchable())) {
-            String type;
-            if (attribute instanceof DateAttribute) {
-                type = SolrFields.TYPE_PDATES;
-            } else if (attribute instanceof NumberAttribute) {
-                type = SolrFields.TYPE_PLONGS;
-            } else if (attribute instanceof BooleanAttribute) {
-                type = SolrFields.TYPE_BOOLEAN;
-            } else {
-                type = SolrFields.TYPE_TEXT_GEN_SORT;
-            }
-            String fieldName = lang.getCode().toLowerCase() + "_" + attribute.getName();
-            fieldName = fieldName.replace(":", "_");
+        if (!attribute.isSimple()) {
+            this.checkComplexAttributeChildren(attribute, lang, attribute.getName());
+            return;
+        }
+        if (this.isIndexableAttributeField(attribute)) {
+            String type = this.getFieldType(attribute);
+            String fieldName = this.buildFieldName(lang, attribute.getName());
             this.checkField(fieldName, type);
             if (null == attribute.getRoles()) {
                 return;
             }
             for (String role : attribute.getRoles()) {
-                String roleFieldName = lang.getCode().toLowerCase() + "_" + role;
-                roleFieldName = roleFieldName.replace(":", "_");
+                String roleFieldName = this.buildFieldName(lang, role);
                 this.checkField(roleFieldName, type);
             }
+        }
+    }
+
+    private boolean isIndexableAttributeField(AttributeInterface attribute) {
+        return attribute instanceof IndexableAttributeInterface
+                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute
+                || attribute instanceof BooleanAttribute) && attribute.isSearchable());
+    }
+
+    private String getFieldType(AttributeInterface attribute) {
+        if (attribute instanceof DateAttribute) {
+            return SolrFields.TYPE_PDATES;
+        } else if (attribute instanceof NumberAttribute) {
+            return SolrFields.TYPE_PLONGS;
+        } else if (attribute instanceof BooleanAttribute) {
+            // Covers ThreeStateAttribute too (subclass): SolrComplexAttributes.solrType tests it
+            // first internally and returns TYPE_STRING for it, TYPE_BOOLEAN otherwise.
+            return SolrComplexAttributes.solrType(attribute);
+        } else {
+            return SolrFields.TYPE_TEXT_GEN_SORT;
+        }
+    }
+
+    private String buildFieldName(Lang lang, String name) {
+        return (lang.getCode().toLowerCase() + "_" + name).replace(":", "_");
+    }
+
+    // Nested booleans only, Composite attributes only: List/Monolist attributes are excluded, and
+    // Date/Number/Text children remain full-text-only (unchanged, matching the baseline Lucene
+    // engine). The field name carries the full composite path, e.g. "en_complexAttrName_boolAttrName".
+    private void checkComplexAttributeChildren(AttributeInterface attribute, Lang lang, String namePrefix) {
+        if (attribute instanceof AbstractComplexAttribute && !(attribute instanceof ListAttributeInterface)) {
+            for (AttributeInterface child : ((AbstractComplexAttribute) attribute).getAttributes()) {
+                this.checkNestedAttribute(child, lang, namePrefix);
+            }
+        }
+    }
+
+    private void checkNestedAttribute(AttributeInterface attribute, Lang lang, String namePrefix) {
+        attribute.setRenderingLang(lang.getCode());
+        String path = SolrComplexAttributes.appendPath(namePrefix, attribute.getName());
+        if (!attribute.isSimple()) {
+            this.checkComplexAttributeChildren(attribute, lang, path);
+            return;
+        }
+        if (SolrComplexAttributes.isIndexableCompositeBoolean(attribute)) {
+            String fieldName = this.buildFieldName(lang, path);
+            // Single-valued: a Composite occurs at most once per document per lang (Monolist and
+            // Monolist-of-Composite are excluded above), so the nested field is never repeated.
+            this.checkField(fieldName, SolrComplexAttributes.solrType(attribute), false);
         }
     }
 

@@ -8,9 +8,12 @@ import static org.mockito.ArgumentMatchers.any;
 import com.agiletec.aps.system.common.entity.IEntityManager;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
+import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.CheckBoxAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.CompositeAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.MonoListAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.TextAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.ThreeStateAttribute;
 import com.agiletec.apsadmin.system.ApsAdminSystemConstants;
 import com.agiletec.apsadmin.system.BaseAction;
 import org.apache.struts2.action.Action;
@@ -96,6 +99,27 @@ class CompositeAttributeConfigActionTest {
         action.saveAttributeElement();
         Mockito.verify(session, Mockito.times(1))
                 .setAttribute(Mockito.eq(COMPOSITE_ATTRIBUTE_ON_EDIT_SESSION_PARAM), any());
+    }
+
+    @Test
+    void testNestedSearchableOptionSupportedForBooleanLikes() {
+        String entityManagerName = "EntityManagerName";
+        Mockito.when(session.getAttribute(IEntityTypeConfigAction.ENTITY_TYPE_MANAGER_SESSION_PARAM))
+                .thenReturn(entityManagerName);
+        Map<String, AttributeInterface> attributeTypes = new HashMap<>();
+        attributeTypes.put("Boolean", new BooleanAttribute());
+        attributeTypes.put("CheckBox", new CheckBoxAttribute());
+        attributeTypes.put("ThreeState", new ThreeStateAttribute());
+        attributeTypes.put("Text", new TextAttribute());
+        IEntityManager entityManager = Mockito.mock(IEntityManager.class);
+        Mockito.when(beanFactory.getBean(entityManagerName)).thenReturn(entityManager);
+        Mockito.when(entityManager.getEntityAttributePrototypes()).thenReturn(attributeTypes);
+
+        // every boolean-like composite child may be flagged searchable; other types may not
+        Assertions.assertTrue(action.isNestedSearchableOptionSupported("Boolean"));
+        Assertions.assertTrue(action.isNestedSearchableOptionSupported("CheckBox"));
+        Assertions.assertTrue(action.isNestedSearchableOptionSupported("ThreeState"));
+        Assertions.assertFalse(action.isNestedSearchableOptionSupported("Text"));
     }
 
     @Test

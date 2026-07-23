@@ -13,6 +13,7 @@
  */
 package com.agiletec.aps.system.common.entity.model.attribute;
 
+import com.agiletec.aps.system.common.entity.NestedBooleanSearchSupport;
 import com.agiletec.aps.system.common.entity.model.AttributeFieldError;
 import com.agiletec.aps.system.common.entity.model.AttributeTracer;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
@@ -183,7 +184,12 @@ public class CompositeAttribute extends AbstractComplexAttribute {
         }
         compositeAttrElem = (AttributeInterface) compositeAttrElem.getAttributePrototype();
         compositeAttrElem.setAttributeConfig(currentAttrJdomElem);
-        compositeAttrElem.setSearchable(false);
+        // Composite children are non-searchable by design (they would collide in the DB search tables
+        // under their unqualified name), EXCEPT plain boolean children, which are indexed under the
+        // path key "<composite>_<boolean>" and so may keep their configured searchable flag.
+        if (!NestedBooleanSearchSupport.isIndexableNestedBoolean(compositeAttrElem)) {
+            compositeAttrElem.setSearchable(false);
+        }
         compositeAttrElem.setDefaultLangCode(this.getDefaultLangCode());
         this.addAttribute(compositeAttrElem);
     }

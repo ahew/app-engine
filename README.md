@@ -32,8 +32,52 @@ To execute a specific test:
 mvn clean test -Ppre-deployment-verification -pl <module-name> -Dtest=<test-class-name>
 ```
 
-By default the logging output in tests is minimized.
-The general log level is controlled by the variable `ROOT_LOG_LEVEL`, that in tests is set to `WARN` by default.
+By default the logging output in tests is minimized. See [Logging](#logging) below for how to get
+verbose/`DEBUG` output, both for the running webapp and for test runs (they work differently).
+
+## Logging
+
+Logging is configured via `engine/src/main/resources/base.xml` (logback) and driven by two environment
+variables:
+- `ROOT_LOG_LEVEL` — the root logger level. Defaults to `DEBUG` when running the webapp; overridden to
+  `WARN` when running tests (see `pom.xml` surefire configuration).
+- `LOG_LEVEL` — the console (`STDOUT`) appender threshold. Defaults to `WARN`, regardless of
+  `ROOT_LOG_LEVEL`.
+
+To run the webapp locally with `DEBUG` logs printed to the console:
+
+```
+cd webapp/
+LOG_LEVEL=DEBUG mvn package jetty:run-war -Pjetty-local -Dspring.profiles.active=swagger -DskipTests -DskipLicenseDownload -Pderby -Pkeycloak
+```
+
+`ROOT_LOG_LEVEL` does not need to be set for this, since it already defaults to `DEBUG` outside of tests;
+`LOG_LEVEL` is the variable that actually gates what reaches the console.
+
+Test runs are different: `entando-engine`'s test-jar ships `logback-test.xml`, which every other module
+picks up on its test classpath. It hardcodes `<root level="INFO">` (with explicit per-package `DEBUG`
+overrides only for a couple of Spring test loggers), so **`ROOT_LOG_LEVEL`/`LOG_LEVEL` have no effect on
+test runs** — only on the running webapp. To get `DEBUG` output from a test run, point Logback at a
+throwaway config instead:
+
+```
+cat > /tmp/logback-debug.xml <<'EOF'
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern></encoder>
+    </appender>
+    <root level="DEBUG">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>
+EOF
+mvn clean test -Ppre-deployment-verification -pl <module-name> -Dtest=<test-class-name> \
+    -DargLine=-Dlogback.configurationFile=/tmp/logback-debug.xml
+```
+
+(Alternatively, add a one-off `<logger name="<package>" level="DEBUG"/>` line to
+`engine/src/test/resources/logback-test.xml` before running the test — cheaper for a quick, throwaway
+check, but remember to revert it since it's a shared test resource.)
 
 ## Environment Variables List
 | Group | Name | Value [default] | Description |

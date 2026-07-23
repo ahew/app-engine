@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.entando.entando.plugins.jpsolr.aps.system.solr.SolrComplexAttributes;
 
 /**
  * @author E.Santoboni
@@ -72,15 +73,16 @@ public class ContentTypeSettings implements Serializable {
         this.getAttributeSettings().add(settings);
         settings.setCurrentConfig(currentField);
         if (attribute instanceof IndexableAttributeInterface
-                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute)
-                && attribute.isSearchable())) {
+                || ((attribute instanceof DateAttribute || attribute instanceof NumberAttribute
+                || attribute instanceof BooleanAttribute) && attribute.isSearchable())) {
             String type;
             if (attribute instanceof DateAttribute) {
                 type = SolrFields.TYPE_PDATES;
             } else if (attribute instanceof NumberAttribute) {
                 type = SolrFields.TYPE_PLONGS;
             } else if (attribute instanceof BooleanAttribute) {
-                type = SolrFields.TYPE_BOOLEAN;
+                // Covers ThreeStateAttribute too (subclass): solrType tests it first internally.
+                type = SolrComplexAttributes.solrType(attribute);
             } else {
                 type = SolrFields.TYPE_TEXT_GEN_SORT;
             }
@@ -89,6 +91,22 @@ public class ContentTypeSettings implements Serializable {
             newField.put(SOLR_FIELD_MULTIVALUED, false);
             settings.setExpectedConfig(newField);
         }
+    }
+
+    /**
+     * Registers a searchable boolean-like attribute nested inside a Composite attribute. Single-
+     * valued: a Composite occurs at most once per document per lang (List/Monolist ancestry is
+     * excluded by the caller), so the nested field is never repeated.
+     */
+    public void addNestedBooleanAttribute(AttributeInterface attribute,
+            Map<String, Map<String, Serializable>> currentField, List<Lang> languages) {
+        AttributeSettings settings = new AttributeSettings(attribute, languages);
+        this.getAttributeSettings().add(settings);
+        settings.setCurrentConfig(currentField);
+        Map<String, Serializable> newField = new HashMap<>();
+        newField.put(SOLR_FIELD_TYPE, SolrComplexAttributes.solrType(attribute));
+        newField.put(SOLR_FIELD_MULTIVALUED, false);
+        settings.setExpectedConfig(newField);
     }
 
     public boolean isValid() {

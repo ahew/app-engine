@@ -19,7 +19,9 @@ import com.agiletec.aps.system.common.entity.event.EntityTypesChangingEvent;
 import com.agiletec.aps.system.common.entity.event.EntityTypesChangingObserver;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.SmallEntityType;
+import com.agiletec.aps.system.common.entity.model.attribute.AbstractComplexAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
+import com.agiletec.aps.system.common.entity.model.attribute.ListAttributeInterface;
 import com.agiletec.aps.system.services.lang.ILangManager;
 import com.agiletec.aps.system.services.lang.Lang;
 import com.agiletec.aps.util.ApsTenantApplicationUtils;
@@ -173,23 +175,57 @@ public class SolrSearchEngineManager extends SearchEngineManager
                         entityType.getDescription());
                 list.add(typeSettings);
                 Content prototype = this.getContentManager().createContentType(entityType.getCode());
+                List<Lang> languages = this.langManager.getLangs();
                 for (AttributeInterface attribute : prototype.getAttributeList()) {
-                    Map<String, Map<String, Serializable>> currentConfig = new HashMap<>();
-                    List<Lang> languages = this.langManager.getLangs();
-                    for (Lang lang : languages) {
-                        String fieldName = lang.getCode().toLowerCase() + "_" + attribute.getName();
-                        fields.stream()
-                                .filter(f -> f.get(SOLR_FIELD_NAME).equals(fieldName))
-                                .findFirst().ifPresent(currentField ->
-                                        currentConfig.put(fieldName, (Map<String, Serializable>) currentField));
-                    }
+                    Map<String, Map<String, Serializable>> currentConfig =
+                            this.buildCurrentFieldConfig(attribute.getName(), languages, fields);
                     typeSettings.addAttribute(attribute, currentConfig, languages);
+                    if (!attribute.isSimple()) {
+                        this.collectNestedBooleanAttributes(attribute, attribute.getName(), fields, languages,
+                                typeSettings);
+                    }
                 }
             }
         } catch (Exception e) {
             throw new EntException("Error extracting config", e);
         }
         return list;
+    }
+
+    private Map<String, Map<String, Serializable>> buildCurrentFieldConfig(String attributeName,
+            List<Lang> languages, List<Map<String, ?>> fields) {
+        Map<String, Map<String, Serializable>> currentConfig = new HashMap<>();
+        for (Lang lang : languages) {
+            String fieldName = lang.getCode().toLowerCase() + "_" + attributeName;
+            fields.stream()
+                    .filter(f -> f.get(SOLR_FIELD_NAME).equals(fieldName))
+                    .findFirst().ifPresent(currentField ->
+                            currentConfig.put(fieldName, (Map<String, Serializable>) currentField));
+        }
+        return currentConfig;
+    }
+
+    // Composite attributes only (List/Monolist excluded), mirroring
+    // SolrFieldsChecker.checkComplexAttributeChildren: reports boolean children under their full
+    // composite path (e.g. "en_complexAttrName_boolAttrName") so the admin "content types settings" endpoint and
+    // the lazy schema-refresh validity check (isValid()) stay in sync with the schema/index.
+    private void collectNestedBooleanAttributes(AttributeInterface attribute, String namePrefix,
+            List<Map<String, ?>> fields, List<Lang> languages, ContentTypeSettings typeSettings) {
+        if (!(attribute instanceof AbstractComplexAttribute) || attribute instanceof ListAttributeInterface) {
+            return;
+        }
+        for (AttributeInterface child : ((AbstractComplexAttribute) attribute).getAttributes()) {
+            String childPath = SolrComplexAttributes.appendPath(namePrefix, child.getName());
+            if (child.isSimple()) {
+                if (SolrComplexAttributes.isIndexableCompositeBoolean(child)) {
+                    Map<String, Map<String, Serializable>> currentConfig =
+                            this.buildCurrentFieldConfig(childPath, languages, fields);
+                    typeSettings.addNestedBooleanAttribute(child, currentConfig, languages);
+                }
+            } else {
+                this.collectNestedBooleanAttributes(child, childPath, fields, languages, typeSettings);
+            }
+        }
     }
 
     @Override

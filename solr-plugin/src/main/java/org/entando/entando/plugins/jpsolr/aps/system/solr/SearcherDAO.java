@@ -375,7 +375,7 @@ public class SearcherDAO implements ISolrSearcherDAO {
         }
         //To be improved to manage different type
         for (Object singleValue : allowedValues) {
-            if (filter instanceof NumericSearchEngineFilter) {
+            if (filter instanceof NumericSearchEngineFilter || singleValue instanceof Boolean) {
                 TermQuery term = new TermQuery(new Term(key, singleValue + relevance));
                 fieldQuery.add(term, BooleanClause.Occur.SHOULD);
             } else {
@@ -456,6 +456,9 @@ public class SearcherDAO implements ISolrSearcherDAO {
             fieldQuery.add(term, BooleanClause.Occur.MUST);
         } else if (value instanceof Number) {
             TermQuery term = new TermQuery(new Term(key, value + relevance));
+            fieldQuery.add(term, BooleanClause.Occur.MUST);
+        } else if (value instanceof Boolean) {
+            TermQuery term = new TermQuery(new Term(key, value.toString() + relevance));
             fieldQuery.add(term, BooleanClause.Occur.MUST);
         }
         return fieldQuery.build();

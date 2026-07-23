@@ -14,6 +14,7 @@
 package com.agiletec.apsadmin.system.entity.type;
 
 import com.agiletec.aps.system.common.entity.IEntityManager;
+import com.agiletec.aps.system.common.entity.NestedBooleanSearchSupport;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeRole;
@@ -263,6 +264,24 @@ public class AbstractBaseEntityAttributeConfigAction extends BaseAction implemen
 			return attribute.isSearchableOptionSupported();
 		} catch (Throwable t) {
 			_logger.error("error in isSearchableOptionSupported", t);
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the given attribute type may be flagged searchable when used as a <b>composite child</b>.
+	 * Only plain boolean children are indexed (under the path key "&lt;composite&gt;_&lt;boolean&gt;") in
+	 * the DB search tables; every other type - including CheckBox and ThreeState - is forced
+	 * non-searchable as a composite child, so the searchable option must not be offered for them.
+	 * @param attributeTypeCode the attribute type code.
+	 * @return true only for the plain boolean type.
+	 */
+	public boolean isNestedSearchableOptionSupported(String attributeTypeCode) {
+		try {
+			AttributeInterface attribute = this.getAttributePrototype(attributeTypeCode);
+			return NestedBooleanSearchSupport.isIndexableNestedBoolean(attribute);
+		} catch (Throwable t) {
+			_logger.error("error in isNestedSearchableOptionSupported", t);
 		}
 		return false;
 	}

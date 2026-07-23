@@ -27,8 +27,9 @@ import com.agiletec.aps.system.common.AbstractDAO;
 import com.agiletec.aps.system.common.entity.model.ApsEntityRecord;
 import com.agiletec.aps.system.common.entity.model.AttributeSearchInfo;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
+import com.agiletec.aps.system.common.entity.model.attribute.AbstractComplexAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
-import com.agiletec.aps.system.common.util.EntityAttributeIterator;
+import com.agiletec.aps.system.common.entity.model.attribute.CompositeAttribute;
 import org.entando.entando.ent.exception.EntException;
 import com.agiletec.aps.system.services.lang.ILangManager;
 import java.sql.SQLException;
@@ -204,29 +205,72 @@ public abstract class AbstractEntityDAO extends AbstractDAO implements IEntityDA
 	}
 	
 	protected void addEntitySearchRecord(String id, IApsEntity entity, PreparedStatement stat) throws Throwable {
-		EntityAttributeIterator attributeIter = new EntityAttributeIterator(entity);
-		while (attributeIter.hasNext()) {
-			AttributeInterface currAttribute = (AttributeInterface) attributeIter.next();
-			List<AttributeSearchInfo> infos = currAttribute.getSearchInfos(this.getLangManager().getLangs());
-			if (currAttribute.isSearchable() && null != infos) {
-				for (int i=0; i<infos.size(); i++) {
-					AttributeSearchInfo searchInfo = infos.get(i);
-					stat.setString(1, id);
-					stat.setString(2, currAttribute.getName());
-					stat.setString(3, searchInfo.getString());
-					if (searchInfo.getDate() != null) {
-						stat.setTimestamp(4, new java.sql.Timestamp(searchInfo.getDate().getTime()));
-					} else {
-						stat.setDate(4, null);
-					}
-					stat.setBigDecimal(5, searchInfo.getBigDecimal());
-					stat.setString(6, searchInfo.getLangCode());
-					stat.addBatch();
-					stat.clearParameters();
-				}
-			}
+		List<AttributeInterface> attributes = entity.getAttributeList();
+		for (int i = 0; i < attributes.size(); i++) {
+			this.addAttributeSearchRecord(id, attributes.get(i), null, false, stat);
 		}
 		stat.executeBatch();
+	}
+
+	/**
+	 * Recursively add the search records of an attribute. Elementary attributes are indexed exactly as
+	 * before (by their own name, when searchable). Complex attributes are traversed to reach their
+	 * elementary attributes - preserving the historical "flattened" behaviour - with one addition: a
+	 * plain boolean attribute nested inside a <b>Composite</b> is indexed under the path key
+	 * <code>&lt;composite&gt;_&lt;boolean&gt;</code> to avoid name collisions. {@code CheckBoxAttribute}
+	 * and {@code ThreeStateAttribute} are excluded, and a boolean reached through a List/Monolist keeps
+	 * the legacy plain-name behaviour (its path is not built).
+	 * @param id the entity id.
+	 * @param attribute the attribute to process.
+	 * @param path the composite name path accumulated so far ('_'-joined), or null when at top level.
+	 * @param listAncestor true when a List/Monolist is on the ancestry chain (disables path building).
+	 * @param stat the batch statement to fill.
+	 * @throws Throwable in case of error.
+	 */
+	private void addAttributeSearchRecord(String id, AttributeInterface attribute, String path,
+			boolean listAncestor, PreparedStatement stat) throws Throwable {
+		if (attribute.isSimple()) {
+			String attrName = (!listAncestor && null != path
+					&& NestedBooleanSearchSupport.isIndexableNestedBoolean(attribute))
+					? path + "_" + attribute.getName()
+					: attribute.getName();
+			List<AttributeSearchInfo> infos = attribute.getSearchInfos(this.getLangManager().getLangs());
+			if (attribute.isSearchable() && null != infos) {
+				this.addAttributeSearchInfoRecords(id, attrName, infos, stat);
+			}
+		} else {
+			List<AttributeInterface> children = ((AbstractComplexAttribute) attribute).getAttributes();
+			if (null == children) {
+				return;
+			}
+			boolean composite = (attribute instanceof CompositeAttribute) && !listAncestor;
+			String childPath = composite
+					? ((null == path) ? attribute.getName() : path + "_" + attribute.getName())
+					: null;
+			boolean childListAncestor = listAncestor || !(attribute instanceof CompositeAttribute);
+			for (int i = 0; i < children.size(); i++) {
+				this.addAttributeSearchRecord(id, children.get(i), childPath, childListAncestor, stat);
+			}
+		}
+	}
+
+	private void addAttributeSearchInfoRecords(String id, String attrName,
+			List<AttributeSearchInfo> infos, PreparedStatement stat) throws SQLException {
+		for (int i = 0; i < infos.size(); i++) {
+			AttributeSearchInfo searchInfo = infos.get(i);
+			stat.setString(1, id);
+			stat.setString(2, attrName);
+			stat.setString(3, searchInfo.getString());
+			if (searchInfo.getDate() != null) {
+				stat.setTimestamp(4, new java.sql.Timestamp(searchInfo.getDate().getTime()));
+			} else {
+				stat.setDate(4, null);
+			}
+			stat.setBigDecimal(5, searchInfo.getBigDecimal());
+			stat.setString(6, searchInfo.getLangCode());
+			stat.addBatch();
+			stat.clearParameters();
+		}
 	}
 	
 	protected void addEntityAttributeRoleRecord(String id, IApsEntity entity, Connection conn) {
