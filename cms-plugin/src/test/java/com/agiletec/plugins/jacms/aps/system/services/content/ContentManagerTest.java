@@ -159,5 +159,15 @@ class ContentManagerTest {
     void getEntityPrototypeShouldReturnNullForNullTypeCode() {
         Assertions.assertNull(this.contentManager.getEntityPrototype(null));
     }
+
+    @Test
+    void shouldReturnNullFromModelAccessorsWhenTypeNotFound() {
+        ContentManager spyManager = Mockito.spy(this.contentManager);
+        Mockito.doReturn(null).when(spyManager).getTypeById(Mockito.anyString());
+
+        Assertions.assertNull(spyManager.getViewPage("XYZ123"));
+        Assertions.assertNull(spyManager.getDefaultModel("XYZ123"));
+        Assertions.assertNull(spyManager.getListModel("XYZ123"));
+    }
 }
 

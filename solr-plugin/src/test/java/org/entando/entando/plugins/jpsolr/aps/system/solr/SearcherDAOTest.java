@@ -443,6 +443,21 @@ class SearcherDAOTest {
     }
 
     @Test
+    void shouldIgnoreUnsupportedSingleValueType() throws Exception {
+        // Closes the "else if (value instanceof Boolean)" false branch of createSingleValueQuery:
+        // a value that is neither String, Date, Number nor Boolean falls through every branch,
+        // producing a no-op (empty) sub-query for that field instead of throwing.
+        SolrSearchEngineFilter<Object> filter = new SolrSearchEngineFilter<>("key", new Object());
+
+        SearchEngineFilter[] filters = new SearchEngineFilter[]{filter};
+        SearchEngineFilter[] categories = new SearchEngineFilter[]{};
+        List<String> allowedGroups = new ArrayList<>();
+
+        testSearchFacetedContents(filters, categories, allowedGroups,
+                "+() +(entity_group:free)");
+    }
+
+    @Test
     void shouldFilterOnRangeOfStrings() throws Exception {
         SolrSearchEngineFilter filter = new SolrSearchEngineFilter("key", "A", "E");
 

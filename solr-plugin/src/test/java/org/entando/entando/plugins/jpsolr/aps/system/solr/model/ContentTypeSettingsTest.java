@@ -1,5 +1,6 @@
 package org.entando.entando.plugins.jpsolr.aps.system.solr.model;
 
+import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.CheckBoxAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.TextAttribute;
@@ -13,6 +14,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -175,6 +177,23 @@ class ContentTypeSettingsTest {
         ));
 
         contentTypeSettings.addAttribute(flag3Attribute, currentField, getLanguages("en"));
+
+        Assertions.assertTrue(contentTypeSettings.isValid());
+    }
+
+    @Test
+    void shouldNotExpectFieldForUnsupportedAttributeType() {
+        // Closes the final "instanceof BooleanAttribute" false outcome of addAttribute's dispatch
+        // condition: an attribute that is neither IndexableAttributeInterface, Date, Number nor
+        // Boolean must not get an expected field configuration (isValid() trivially true).
+
+        ContentTypeSettings contentTypeSettings = new ContentTypeSettings("NWS", "News");
+
+        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
+        Mockito.when(unsupported.getName()).thenReturn("unsupported");
+        Mockito.when(unsupported.getType()).thenReturn("Unsupported");
+
+        contentTypeSettings.addAttribute(unsupported, Map.of(), getLanguages("en"));
 
         Assertions.assertTrue(contentTypeSettings.isValid());
     }

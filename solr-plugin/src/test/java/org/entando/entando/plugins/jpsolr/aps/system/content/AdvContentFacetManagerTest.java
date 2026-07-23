@@ -264,6 +264,26 @@ class AdvContentFacetManagerTest {
     }
 
     @Test
+    void shouldAcceptStrictBooleanFalseValue() throws Exception {
+        // Mirrors shouldAcceptStrictBooleanValue with "false": closes the remaining branch of
+        // rejectIfNotStrictBoolean's "!true && !false" check (the value == "false" combination),
+        // never exercised by the "true"/"maybe"/"none" cases above.
+        AdvRestContentListRequest request = new AdvRestContentListRequest();
+        SolrFilter filter = new SolrFilter("myFlag", "false", "eq");
+        filter.setType("boolean");
+        filter.setEntityAttr("myFlag");
+        request.setFilters(new Filter[]{filter});
+        when(langManager.getDefaultLang()).thenReturn(createLang("en"));
+        when(((ISolrSearchEngineManager) searchEngineManager)
+                .searchFacetedEntities(
+                        any(SolrSearchEngineFilter[][].class),
+                        any(SolrSearchEngineFilter[].class),
+                        any(List.class)))
+                .thenReturn(new SolrFacetedContentsResult());
+        Assertions.assertDoesNotThrow(() -> facetManager.getFacetedContents(request, null));
+    }
+
+    @Test
     void shouldAcceptNoValueNotEqualBooleanFilterAsExistenceQuery() throws Exception {
         // The only valid recipe for querying a ThreeState "none": no value + not_equal.
         AdvRestContentListRequest request = new AdvRestContentListRequest();

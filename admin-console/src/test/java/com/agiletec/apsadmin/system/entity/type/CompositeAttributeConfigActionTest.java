@@ -2,7 +2,6 @@ package com.agiletec.apsadmin.system.entity.type;
 
 import static com.agiletec.apsadmin.system.entity.type.ICompositeAttributeConfigAction.COMPOSITE_ATTRIBUTE_ON_EDIT_SESSION_PARAM;
 import static com.agiletec.apsadmin.system.entity.type.IEntityTypeConfigAction.ENTITY_TYPE_ON_EDIT_SESSION_PARAM;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
 import com.agiletec.aps.system.common.entity.IEntityManager;
@@ -16,12 +15,12 @@ import com.agiletec.aps.system.common.entity.model.attribute.TextAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.ThreeStateAttribute;
 import com.agiletec.apsadmin.system.ApsAdminSystemConstants;
 import com.agiletec.apsadmin.system.BaseAction;
-import org.apache.struts2.action.Action;
-import org.apache.struts2.text.TextProvider;
-import java.util.HashMap;
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.struts2.action.Action;
+import org.apache.struts2.text.TextProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,6 +119,18 @@ class CompositeAttributeConfigActionTest {
         Assertions.assertTrue(action.isNestedSearchableOptionSupported("CheckBox"));
         Assertions.assertTrue(action.isNestedSearchableOptionSupported("ThreeState"));
         Assertions.assertFalse(action.isNestedSearchableOptionSupported("Text"));
+    }
+
+    @Test
+    void testNestedSearchableOptionSupportedHandlesException() {
+        String entityManagerName = "EntityManagerName";
+        Mockito.when(session.getAttribute(IEntityTypeConfigAction.ENTITY_TYPE_MANAGER_SESSION_PARAM))
+                .thenReturn(entityManagerName);
+        IEntityManager entityManager = Mockito.mock(IEntityManager.class);
+        Mockito.when(entityManager.getEntityAttributePrototypes()).thenThrow(new RuntimeException());
+        Mockito.when(beanFactory.getBean(entityManagerName)).thenReturn(entityManager);
+
+        Assertions.assertFalse(action.isNestedSearchableOptionSupported("Boolean"));
     }
 
     @Test

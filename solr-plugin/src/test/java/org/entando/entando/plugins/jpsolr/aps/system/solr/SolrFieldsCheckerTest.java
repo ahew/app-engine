@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 import org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrFields;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 class SolrFieldsCheckerTest {
 
@@ -115,6 +116,7 @@ class SolrFieldsCheckerTest {
         return attribute;
     }
 
+
     private TestComposite composite(String name, AttributeInterface... children) {
         TestComposite composite = new TestComposite();
         composite.setName(name);
@@ -162,6 +164,36 @@ class SolrFieldsCheckerTest {
         Map<String, ?> field = fieldsToAdd(checker, "en_myFlag3");
         Assertions.assertEquals(SolrFields.TYPE_STRING, field.get(SolrFields.SOLR_FIELD_TYPE));
         Assertions.assertEquals(false, field.get(SolrFields.SOLR_FIELD_MULTIVALUED));
+    }
+
+    @Test
+    void shouldNotCreateFieldForTopLevelAttributeOfUnsupportedType() {
+        // Closes the final "instanceof BooleanAttribute" false outcome of
+        // isIndexableAttributeField: an attribute that is neither IndexableAttributeInterface,
+        // Date, Number nor Boolean must not produce a field.
+        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
+        Mockito.when(unsupported.isSimple()).thenReturn(true);
+        Mockito.when(unsupported.getName()).thenReturn("unsupported");
+
+        SolrFieldsChecker checker = this.checker(List.of(unsupported), lang("en"));
+
+        List<String> names = fieldNames(checker);
+        assertFalse(names.stream().anyMatch(n -> n.contains("unsupported")), names.toString());
+    }
+
+    @Test
+    void shouldSkipNonComplexAttributeChildrenEvenWhenNotSimple() {
+        // Defensive branch of checkComplexAttributeChildren: an attribute that reports
+        // isSimple()==false but is not an AbstractComplexAttribute (unlike every real
+        // Composite/List attribute) must be skipped rather than throw a ClassCastException.
+        AttributeInterface fakeComplexAttribute = Mockito.mock(AttributeInterface.class);
+        Mockito.when(fakeComplexAttribute.isSimple()).thenReturn(false);
+        Mockito.when(fakeComplexAttribute.getName()).thenReturn("fake");
+
+        SolrFieldsChecker checker = this.checker(List.of(fakeComplexAttribute), lang("en"));
+
+        List<String> names = fieldNames(checker);
+        assertFalse(names.stream().anyMatch(n -> n.contains("fake")), names.toString());
     }
 
     // ---- composite children: qualified path, single-valued, gated by the inherited searchable flag ----

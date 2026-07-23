@@ -15,10 +15,12 @@ package com.agiletec.plugins.jacms.aps.system.services.resource;
 
 import com.agiletec.plugins.jacms.aps.system.services.resource.cache.IResourceManagerCacheWrapper;
 import com.agiletec.plugins.jacms.aps.system.services.resource.model.AttachResource;
+import com.agiletec.plugins.jacms.aps.system.services.resource.model.BaseResourceDataBean;
 import com.agiletec.plugins.jacms.aps.system.services.resource.model.ImageResource;
 import com.agiletec.plugins.jacms.aps.system.services.resource.model.ResourceInterface;
 import java.util.HashMap;
 import java.util.Map;
+import org.entando.entando.ent.exception.EntException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
@@ -72,6 +74,23 @@ class ResourceManagerTest {
         ResourceInterface type = this.resourceManager.createResourceType("Image");
         Assertions.assertNotNull(type);
         Assertions.assertEquals("Image", type.getType());
+    }
+
+    @Test
+    void updateResourceShouldThrowWhenResourceNotFound() {
+        BaseResourceDataBean bean = new BaseResourceDataBean();
+        bean.setResourceId("missing-id");
+        Assertions.assertThrows(EntException.class, () -> this.resourceManager.updateResource(bean));
+    }
+
+    @Test
+    void refreshMasterFileNamesShouldNotThrowWhenResourceNotFound() {
+        Assertions.assertDoesNotThrow(() -> this.resourceManager.refreshMasterFileNames("missing-id"));
+    }
+
+    @Test
+    void refreshResourceInstancesShouldNotThrowWhenResourceNotFound() {
+        Assertions.assertDoesNotThrow(() -> this.resourceManager.refreshResourceInstances("missing-id"));
     }
 
 }

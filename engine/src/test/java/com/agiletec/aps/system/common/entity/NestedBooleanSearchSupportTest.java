@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 
 import com.agiletec.aps.system.common.entity.model.ApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
@@ -89,6 +91,23 @@ class NestedBooleanSearchSupportTest {
         // the resolver only matches nested booleans; top-level precedence is handled by the caller
         ApsEntity entity = entity(booleanAttr("flag", true, Boolean.TRUE));
         assertNull(NestedBooleanSearchSupport.resolveNestedBooleanByKey(entity, "flag"));
+    }
+
+    @Test
+    void shouldSkipCompositeWithNullChildrenList() {
+        CompositeAttribute composite = spy(composite("address", booleanAttr("certified", true, Boolean.TRUE)));
+        when(composite.getAttributes()).thenReturn(null);
+        ApsEntity entity = entity(composite);
+        assertNull(NestedBooleanSearchSupport.resolveNestedBooleanByKey(entity, "address_certified"));
+    }
+
+    @Test
+    void shouldNotResolveNestedNonBooleanAttribute() {
+        // a non boolean-like simple attribute nested in a Composite is never eligible, whatever the key
+        MonoTextAttribute note = new MonoTextAttribute();
+        note.setName("note");
+        ApsEntity entity = entity(composite("address", note));
+        assertNull(NestedBooleanSearchSupport.resolveNestedBooleanByKey(entity, "address_note"));
     }
 
     // --- helpers -----------------------------------------------------------

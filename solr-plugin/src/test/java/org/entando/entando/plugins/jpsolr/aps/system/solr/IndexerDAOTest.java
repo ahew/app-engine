@@ -187,6 +187,23 @@ class IndexerDAOTest {
         Assertions.assertEquals("false", document.getFieldValue("en_flag3"));
     }
 
+    @Test
+    void shouldNotIndexTopLevelAttributeOfUnsupportedType() {
+        // Closes the final "instanceof BooleanAttribute" false outcome of indexAttribute's
+        // top-level dispatch condition: an attribute that is neither IndexableAttributeInterface,
+        // Date, Number nor Boolean must be skipped entirely rather than throw.
+        Content content = newContent();
+        AttributeInterface unsupported = Mockito.mock(AttributeInterface.class);
+        Mockito.when(unsupported.isSimple()).thenReturn(true);
+        Mockito.when(unsupported.getName()).thenReturn("unsupported");
+        Mockito.when(unsupported.getValue()).thenReturn("nonNullValue");
+        content.addAttribute(unsupported);
+
+        SolrInputDocument document = newIndexerDAO().createDocument(content);
+
+        Assertions.assertNull(document.getField("en_unsupported"));
+    }
+
     // ---- composite children: qualified path, gated by the inherited searchable flag ----
 
     @Test

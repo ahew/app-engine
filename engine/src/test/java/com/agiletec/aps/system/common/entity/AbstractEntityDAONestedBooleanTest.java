@@ -14,9 +14,12 @@
 package com.agiletec.aps.system.common.entity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,13 +30,17 @@ import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
 import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.CheckBoxAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.CompositeAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.DateAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.MonoListAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.TextAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.ThreeStateAttribute;
 import com.agiletec.aps.system.services.lang.ILangManager;
 import com.agiletec.aps.system.services.lang.Lang;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,6 +127,34 @@ class AbstractEntityDAONestedBooleanTest {
         assertEquals(List.of("published", "address_certified"), writtenAttrNames(entity));
     }
 
+    @Test
+    void nestedNonBooleanSimpleAttributeKeepsPlainName() throws Throwable {
+        // a non boolean-like attribute nested in a Composite is never path-qualified, even if searchable
+        assertEquals(List.of("note"),
+                writtenAttrNames(entity(composite("address", textAttr("note", true, "hello")))));
+    }
+
+    @Test
+    void searchableAttributeWithNoSearchInfosIsNotIndexed() throws Throwable {
+        // DateAttribute.getSearchInfos() returns null when no date is set
+        assertEquals(List.of(), writtenAttrNames(entity(dateAttr("published", true, null))));
+    }
+
+    @Test
+    void searchableDateAttributeWritesTimestamp() throws Throwable {
+        Date date = new Date();
+        assertEquals(List.of("published"), writtenAttrNames(entity(dateAttr("published", true, date))));
+        verify(this.stat, atLeast(1)).setTimestamp(eq(4), any(Timestamp.class));
+    }
+
+    @Test
+    void nullChildrenListIsSkippedWithoutError() throws Throwable {
+        CompositeAttribute compositeWithNullChildren = spy(composite("address", booleanAttr("certified", true, Boolean.TRUE)));
+        when(compositeWithNullChildren.getAttributes()).thenReturn(null);
+        assertEquals(List.of(), writtenAttrNames(entity(compositeWithNullChildren)));
+        verify(this.stat, never()).setString(eq(2), any());
+    }
+
     private List<String> writtenAttrNames(IApsEntity entity) throws Throwable {
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         this.dao.addSearchRecords("ENTITY1", entity, this.stat);
@@ -148,6 +183,22 @@ class AbstractEntityDAONestedBooleanTest {
         ThreeStateAttribute a = new ThreeStateAttribute();
         a.setName(name);
         a.setSearchable(searchable);
+        return a;
+    }
+
+    private TextAttribute textAttr(String name, boolean searchable, String text) {
+        TextAttribute a = new TextAttribute();
+        a.setName(name);
+        a.setSearchable(searchable);
+        a.setText(text, "en");
+        return a;
+    }
+
+    private DateAttribute dateAttr(String name, boolean searchable, Date date) {
+        DateAttribute a = new DateAttribute();
+        a.setName(name);
+        a.setSearchable(searchable);
+        a.setDate(date);
         return a;
     }
 
