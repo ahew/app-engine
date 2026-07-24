@@ -57,7 +57,7 @@
                     <wpsf:hidden name="%{#numberStartInputFieldName}" value="%{getSearchFormFieldValue(#numberStartInputFieldName)}" />
                     <wpsf:hidden name="%{#numberEndInputFieldName}" value="%{getSearchFormFieldValue(#numberEndInputFieldName)}" />
                 </s:elseif>
-                <s:elseif test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState'">
+                <s:elseif test="#attribute.type == 'Boolean' || #attribute.type == 'ThreeState' || #attribute.type == 'CheckBox'">
                     <s:set var="booleanInputFieldName" ><s:property value="#attribute.name" />_booleanFieldName</s:set>
                     <wpsf:hidden name="%{#booleanInputFieldName}" value="%{getSearchFormFieldValue(#booleanInputFieldName)}" />
                 </s:elseif>

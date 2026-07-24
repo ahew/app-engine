@@ -13,12 +13,18 @@
  */
 package com.agiletec.aps.system.common.entity;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Map;
 
 import com.agiletec.aps.system.common.entity.model.ApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
@@ -110,7 +116,181 @@ class NestedBooleanSearchSupportTest {
         assertNull(NestedBooleanSearchSupport.resolveNestedBooleanByKey(entity, "address_note"));
     }
 
+    // --- collectSearchable (search-form enumeration) -----------------------
+
+    @Test
+    void collectSearchable_shouldReturnEmptyForNullEntity() {
+        assertTrue(NestedBooleanSearchSupport.collectSearchable(null).isEmpty());
+    }
+
+    @Test
+    void collectSearchable_shouldKeepSearchableTopLevelAttributesUnchanged() {
+        // any searchable top-level attribute is offered (legacy behaviour), non-searchable ones are not
+        BooleanAttribute topFlag = booleanAttr("flag", true, Boolean.TRUE);
+        MonoTextAttribute title = monoText("title", true);
+        MonoTextAttribute hidden = monoText("hidden", false);
+        ApsEntity entity = entity(topFlag, title, hidden);
+        List<AttributeInterface> result = NestedBooleanSearchSupport.collectSearchable(entity);
+        assertEquals(2, result.size());
+        // top-level entries are the very same instances, never copied
+        assertSame(topFlag, result.get(0));
+        assertSame(title, result.get(1));
+    }
+
+    @Test
+    void collectSearchable_shouldExposeCompositeNestedBooleanUnderPathKey() {
+        BooleanAttribute certified = booleanAttr("certified", true, Boolean.TRUE);
+        certified.setType("Boolean");
+        ApsEntity entity = entity(composite("address", certified));
+        List<AttributeInterface> result = NestedBooleanSearchSupport.collectSearchable(entity);
+        assertEquals(1, result.size());
+        AttributeInterface view = result.get(0);
+        assertEquals("address_certified", view.getName());
+        assertEquals("Boolean", view.getType());
+        assertTrue(view.isSearchable());
+        // same concrete class, so instanceof-based dispatch (JSP/EntityActionHelper) keeps working
+        assertInstanceOf(BooleanAttribute.class, view);
+        // it is a stand-in and the original attribute is left untouched
+        assertNotSame(certified, view);
+        assertEquals("certified", certified.getName());
+    }
+
+    @Test
+    void collectSearchable_shouldExposeAllBooleanLikesNested() {
+        ApsEntity entity = entity(composite("address",
+                booleanAttr("b", true, Boolean.TRUE), checkBox("c", true), threeState("t", true)));
+        List<AttributeInterface> result = NestedBooleanSearchSupport.collectSearchable(entity);
+        assertEquals(3, result.size());
+        assertEquals("address_b", result.get(0).getName());
+        assertEquals("address_c", result.get(1).getName());
+        assertEquals("address_t", result.get(2).getName());
+    }
+
+    @Test
+    void collectSearchable_shouldExcludeNonSearchableNestedBoolean() {
+        ApsEntity entity = entity(composite("address", booleanAttr("certified", false, Boolean.TRUE)));
+        assertTrue(NestedBooleanSearchSupport.collectSearchable(entity).isEmpty());
+    }
+
+    @Test
+    void collectSearchable_shouldExcludeNonBooleanNestedAttribute() {
+        ApsEntity entity = entity(composite("address", monoText("note", true)));
+        assertTrue(NestedBooleanSearchSupport.collectSearchable(entity).isEmpty());
+    }
+
+    @Test
+    void collectSearchable_shouldResolveDeepCompositePath() {
+        ApsEntity entity = entity(composite("a", composite("b", booleanAttr("c", true, Boolean.TRUE))));
+        List<AttributeInterface> result = NestedBooleanSearchSupport.collectSearchable(entity);
+        assertEquals(1, result.size());
+        assertEquals("a_b_c", result.get(0).getName());
+    }
+
+    @Test
+    void collectSearchable_shouldNotDescendLists() {
+        ApsEntity listOfBoolean = entity(monolist("tags", booleanAttr("flag", true, Boolean.TRUE)));
+        assertTrue(NestedBooleanSearchSupport.collectSearchable(listOfBoolean).isEmpty());
+
+        ApsEntity listOfComposite = entity(monolist("rows",
+                composite("row", booleanAttr("active", true, Boolean.TRUE))));
+        assertTrue(NestedBooleanSearchSupport.collectSearchable(listOfComposite).isEmpty());
+    }
+
+    @Test
+    void collectSearchable_shouldKeepBothTopLevelAndNested() {
+        BooleanAttribute topFlag = booleanAttr("flag", true, Boolean.TRUE);
+        ApsEntity entity = entity(topFlag, composite("address", booleanAttr("certified", true, Boolean.TRUE)));
+        List<AttributeInterface> result = NestedBooleanSearchSupport.collectSearchable(entity);
+        assertEquals(2, result.size());
+        assertSame(topFlag, result.get(0));
+        assertEquals("address_certified", result.get(1).getName());
+    }
+
+    // --- buildSearchLabels (hierarchical display labels) -------------------
+
+    @Test
+    void buildSearchLabels_shouldKeepSegmentBoundariesWhenNameContainsUnderscore() {
+        // the reported defect: composite "compo" + boolean "cmp_bool" must read "compo > cmp_bool",
+        // NOT "compo > cmp > bool" - the label is built from the real tree, not by splitting the key
+        BooleanAttribute cmpBool = booleanAttr("cmp_bool", true, Boolean.TRUE);
+        ApsEntity entity = entity(composite("compo", cmpBool));
+        Map<String, String> labels = NestedBooleanSearchSupport.buildSearchLabels(entity);
+        assertEquals(1, labels.size());
+        assertEquals("compo > cmp_bool", labels.get("compo_cmp_bool"));
+    }
+
+    @Test
+    void buildSearchLabels_shouldRenderDeepHierarchy() {
+        ApsEntity entity = entity(composite("a", composite("b", booleanAttr("c", true, Boolean.TRUE))));
+        assertEquals("a > b > c", NestedBooleanSearchSupport.buildSearchLabels(entity).get("a_b_c"));
+    }
+
+    @Test
+    void buildSearchLabels_shouldLabelTopLevelByItsOwnName() {
+        ApsEntity entity = entity(booleanAttr("flag", true, Boolean.TRUE), monoText("title", true));
+        Map<String, String> labels = NestedBooleanSearchSupport.buildSearchLabels(entity);
+        assertEquals("flag", labels.get("flag"));
+        assertEquals("title", labels.get("title"));
+    }
+
+    @Test
+    void buildSearchLabels_keyAndLabelShareTheSameSegments() {
+        // alignment invariant: substituting the label separator back to '_' reproduces the key exactly,
+        // for every entry - guarantees label and machine key never drift
+        ApsEntity entity = entity(
+                booleanAttr("flag", true, Boolean.TRUE),
+                composite("compo", booleanAttr("cmp_bool", true, Boolean.TRUE)),
+                composite("a", composite("b", booleanAttr("c", true, Boolean.TRUE))));
+        Map<String, String> labels = NestedBooleanSearchSupport.buildSearchLabels(entity);
+        for (Map.Entry<String, String> e : labels.entrySet()) {
+            assertEquals(e.getKey(), e.getValue().replace(NestedBooleanSearchSupport.LABEL_SEPARATOR, "_"));
+        }
+    }
+
+    @Test
+    void buildSearchLabels_shouldNotDescendLists() {
+        ApsEntity entity = entity(monolist("rows", composite("row", booleanAttr("active", true, Boolean.TRUE))));
+        assertTrue(NestedBooleanSearchSupport.buildSearchLabels(entity).isEmpty());
+    }
+
+    // --- findCollisionProneNestedBooleans (B1 detection) -------------------
+
+    @Test
+    void findCollisionProne_shouldFlagUnderscoreInLeafName() {
+        ApsEntity entity = entity(composite("compo", booleanAttr("cmp_bool", true, Boolean.TRUE)));
+        Map<String, String> flagged = NestedBooleanSearchSupport.findCollisionProneNestedBooleans(entity);
+        assertEquals(1, flagged.size());
+        assertEquals("compo > cmp_bool", flagged.get("compo_cmp_bool"));
+    }
+
+    @Test
+    void findCollisionProne_shouldFlagUnderscoreInCompositeName() {
+        ApsEntity entity = entity(composite("compo_cmp", booleanAttr("bool", true, Boolean.TRUE)));
+        assertTrue(NestedBooleanSearchSupport.findCollisionProneNestedBooleans(entity).containsKey("compo_cmp_bool"));
+    }
+
+    @Test
+    void findCollisionProne_shouldBeEmptyForCleanNames() {
+        ApsEntity entity = entity(composite("compo", booleanAttr("flag", true, Boolean.TRUE)));
+        assertTrue(NestedBooleanSearchSupport.findCollisionProneNestedBooleans(entity).isEmpty());
+    }
+
+    @Test
+    void findCollisionProne_shouldIgnoreTopLevelUnderscoreName() {
+        // a top-level attribute is keyed by its own name; only nested-path composition can collide
+        ApsEntity entity = entity(booleanAttr("top_flag", true, Boolean.TRUE));
+        assertTrue(NestedBooleanSearchSupport.findCollisionProneNestedBooleans(entity).isEmpty());
+    }
+
     // --- helpers -----------------------------------------------------------
+
+    private MonoTextAttribute monoText(String name, boolean searchable) {
+        MonoTextAttribute a = new MonoTextAttribute();
+        a.setName(name);
+        a.setSearchable(searchable);
+        return a;
+    }
+
 
     private BooleanAttribute booleanAttr(String name, boolean searchable, Boolean value) {
         BooleanAttribute a = new BooleanAttribute();

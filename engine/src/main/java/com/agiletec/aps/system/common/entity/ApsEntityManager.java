@@ -256,6 +256,7 @@ public abstract class ApsEntityManager extends AbstractService
             throw new EntException("Invalid entity type to add");
         }
         this.sanitizeEntityTypeLabels(entityType);
+        NestedBooleanSearchSupport.logCollisionProneNestedBooleans(entityType);
         Map<String, IApsEntity> newEntityTypes = this.getEntityTypes();
         newEntityTypes.put(entityType.getTypeCode(), entityType);
         this.updateEntityPrototypes(newEntityTypes);
@@ -274,6 +275,7 @@ public abstract class ApsEntityManager extends AbstractService
             throw new EntException("Invalid entity type to update");
         }
         this.sanitizeEntityTypeLabels(entityType);
+        NestedBooleanSearchSupport.logCollisionProneNestedBooleans(entityType);
         Map<String, IApsEntity> entityTypes = this.getEntityTypes();
         IApsEntity oldEntityType = entityTypes.get(entityType.getTypeCode());
         if (null == oldEntityType) {

@@ -24,6 +24,7 @@ import org.entando.entando.ent.util.EntLogging.EntLogger;
 import org.entando.entando.ent.util.EntLogging.EntLogFactory;
 
 import com.agiletec.aps.system.common.entity.IEntityManager;
+import com.agiletec.aps.system.common.entity.NestedBooleanSearchSupport;
 import com.agiletec.aps.system.common.entity.model.EntitySearchFilter;
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AttributeInterface;
@@ -181,19 +182,20 @@ public abstract class AbstractApsEntityFinderAction extends BaseAction implement
 	}
 	
 	public List<AttributeInterface> getSearchableAttributes() {
-		List<AttributeInterface> searchableAttributes = new ArrayList<AttributeInterface>();
-		IApsEntity prototype = this.getEntityPrototype();
-		if (null == prototype) {
-			return searchableAttributes;
-		}
-		List<AttributeInterface> contentAttributes = prototype.getAttributeList();
-		for (int i=0; i<contentAttributes.size(); i++) {
-			AttributeInterface attribute = contentAttributes.get(i);
-			if (attribute.isActive() && attribute.isSearchable()) {
-				searchableAttributes.add(attribute);
-			}
-		}
-		return searchableAttributes;
+		// Includes searchable top-level attributes (legacy behaviour) plus boolean-like attributes
+		// nested inside Composites, exposed under their path key "<composite>_<boolean>".
+		return NestedBooleanSearchSupport.collectSearchable(this.getEntityPrototype());
+	}
+
+	/**
+	 * Display labels for {@link #getSearchableAttributes()}, keyed by the attribute's machine key.
+	 * A nested boolean's label is its hierarchy (e.g. {@code "compo > cmp_bool"}) reconstructed from the
+	 * real attribute tree, so the search form renders it verbatim instead of splitting the flattened key
+	 * on '_' - which would mis-segment a name that itself contains '_'.
+	 * @return a map from machine key to display label; never null.
+	 */
+	public Map<String, String> getSearchableAttributeLabels() {
+		return NestedBooleanSearchSupport.buildSearchLabels(this.getEntityPrototype());
 	}
 	
 	public List<AttributeRole> getAttributeRoles() {

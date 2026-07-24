@@ -13,7 +13,15 @@
  */
 package com.agiletec.aps.system.common.entity;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import org.entando.entando.ent.exception.EntRuntimeException;
+import org.entando.entando.ent.util.EntLogging.EntLogFactory;
+import org.entando.entando.ent.util.EntLogging.EntLogger;
 
 import com.agiletec.aps.system.common.entity.model.IApsEntity;
 import com.agiletec.aps.system.common.entity.model.attribute.AbstractComplexAttribute;
@@ -41,8 +49,24 @@ import com.agiletec.aps.system.common.entity.model.attribute.CompositeAttribute;
  */
 public final class NestedBooleanSearchSupport {
 
+    private static final EntLogger logger = EntLogFactory.getSanitizedLogger(NestedBooleanSearchSupport.class);
+
+    /** Separator used to render a nested attribute's hierarchy for humans (never occurs in a name). */
+    public static final String LABEL_SEPARATOR = " > ";
+
     private NestedBooleanSearchSupport() {
         // utility class
+    }
+
+    /**
+     * Visitor invoked once per attribute a search form should offer. {@code keyPath} is the machine
+     * key (segment names joined by '_' - the DB {@code attrname} / Solr field / form field key);
+     * {@code labelPath} is the human hierarchy (segment names joined by {@link #LABEL_SEPARATOR}) built
+     * from the <b>real</b> tree boundaries, so it is correct even when a name itself contains '_'.
+     */
+    @FunctionalInterface
+    private interface SearchableVisitor {
+        void visit(AttributeInterface attribute, String keyPath, String labelPath, boolean topLevel);
     }
 
     /**
@@ -68,6 +92,150 @@ public final class NestedBooleanSearchSupport {
             return null;
         }
         return resolve(entity.getAttributeList(), null, key);
+    }
+
+    /**
+     * Collect the attributes that a search form should offer as filter criteria: every searchable
+     * top-level attribute (unchanged legacy behaviour, any type) plus every boolean-like attribute
+     * nested inside a <b>Composite</b> whose inherited {@code searchable} flag is set. Nested booleans
+     * are returned as lightweight same-class views renamed to their path key {@code <composite>_<boolean>}
+     * (composite names joined by '_'), so the key a form field carries is exactly the key the DB search
+     * records were written under. The view keeps its concrete class, so callers relying on {@code
+     * instanceof BooleanAttribute} keep working. Lists ({@code MonoList}/{@code List}) are never descended,
+     * matching the write side.
+     * @param entity the entity (or type prototype) to inspect.
+     * @return the ordered list of searchable attributes; never null.
+     */
+    public static List<AttributeInterface> collectSearchable(IApsEntity entity) {
+        List<AttributeInterface> result = new ArrayList<>();
+        if (null == entity) {
+            return result;
+        }
+        walkSearchable(entity.getAttributeList(), null, null,
+                (attribute, keyPath, labelPath, topLevel) ->
+                        result.add(topLevel ? attribute : nestedBooleanView(attribute, keyPath)));
+        return result;
+    }
+
+    /**
+     * Build the human-readable label for every attribute {@link #collectSearchable} offers, keyed by
+     * the same machine key. The label is the attribute's hierarchy joined by {@link #LABEL_SEPARATOR}
+     * (e.g. {@code "compo > cmp_bool"}), reconstructed from the <b>real</b> tree boundaries - so it is
+     * correct even when a composite or a boolean name itself contains a '_'. Callers (the search-form
+     * JSPs) render this verbatim instead of splitting the flattened key, which would mis-segment such
+     * names. Top-level attributes map to their own name (unchanged rendering). Insertion order matches
+     * {@link #collectSearchable}.
+     * @param entity the entity (or type prototype) to inspect.
+     * @return a map from machine key to display label; never null.
+     */
+    public static Map<String, String> buildSearchLabels(IApsEntity entity) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        if (null == entity) {
+            return labels;
+        }
+        walkSearchable(entity.getAttributeList(), null, null,
+                (attribute, keyPath, labelPath, topLevel) -> labels.put(keyPath, labelPath));
+        return labels;
+    }
+
+    /**
+     * Log a {@code WARN} for every Composite-nested searchable boolean whose path has a segment name
+     * containing the path delimiter '_'. Such a name makes the flattened key ambiguous - e.g. a boolean
+     * {@code cmp_bool} in composite {@code compo} yields {@code compo_cmp_bool}, indistinguishable from a
+     * boolean {@code bool} in composite {@code compo_cmp} - so it can collide with a differently
+     * structured attribute (same DB {@code attrname} / Solr field). Called at content-type persist time
+     * so authors are alerted before a colliding sibling is added. Detection only; nothing is rejected.
+     * @param entity the entity type being persisted.
+     */
+    public static void logCollisionProneNestedBooleans(IApsEntity entity) {
+        Map<String, String> collisionProne = findCollisionProneNestedBooleans(entity);
+        for (Map.Entry<String, String> entry : collisionProne.entrySet()) {
+            logger.warn("Nested boolean search key '{}' (attribute path '{}') has a segment name "
+                    + "containing '_', the path delimiter; the flattened key can collide with a "
+                    + "differently-structured attribute. Avoid '_' in composite/attribute names used "
+                    + "for nested boolean search.", entry.getKey(), entry.getValue());
+        }
+    }
+
+    /**
+     * Pure detection behind {@link #logCollisionProneNestedBooleans}: the Composite-nested searchable
+     * booleans whose path has a segment name containing '_' (the path delimiter), mapped {@code key ->
+     * label}. Package-private for unit testing.
+     */
+    static Map<String, String> findCollisionProneNestedBooleans(IApsEntity entity) {
+        Map<String, String> found = new LinkedHashMap<>();
+        if (null == entity) {
+            return found;
+        }
+        walkSearchable(entity.getAttributeList(), null, null, (attribute, keyPath, labelPath, topLevel) -> {
+            if (topLevel) {
+                return;
+            }
+            for (String segment : labelPath.split(Pattern.quote(LABEL_SEPARATOR))) {
+                if (segment.contains("_")) {
+                    found.put(keyPath, labelPath);
+                    return;
+                }
+            }
+        });
+        return found;
+    }
+
+    /**
+     * Single traversal shared by {@link #collectSearchable}, {@link #buildSearchLabels} and
+     * {@link #logCollisionProneNestedBooleans}, so machine key and display label are always built from
+     * the same segments and can never drift apart. Top level offers any active, searchable attribute
+     * (legacy behaviour); below a Composite only searchable boolean-like leaves are offered. Lists
+     * ({@code MonoList}/{@code List}) and other complex types are never descended.
+     */
+    private static void walkSearchable(List<AttributeInterface> attributes, String keyPath,
+            String labelPath, SearchableVisitor visitor) {
+        if (null == attributes) {
+            return;
+        }
+        for (int i = 0; i < attributes.size(); i++) {
+            AttributeInterface attribute = attributes.get(i);
+            if (null == keyPath) {
+                if (attribute.isActive() && attribute.isSearchable()) {
+                    visitor.visit(attribute, attribute.getName(), attribute.getName(), true);
+                }
+                if (attribute instanceof CompositeAttribute) {
+                    walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
+                            attribute.getName(), attribute.getName(), visitor);
+                }
+            } else {
+                if (attribute.isSimple() && isIndexableNestedBoolean(attribute) && attribute.isSearchable()) {
+                    visitor.visit(attribute, keyPath + "_" + attribute.getName(),
+                            labelPath + LABEL_SEPARATOR + attribute.getName(), false);
+                } else if (attribute instanceof CompositeAttribute) {
+                    walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
+                            keyPath + "_" + attribute.getName(),
+                            labelPath + LABEL_SEPARATOR + attribute.getName(), visitor);
+                }
+            }
+        }
+    }
+
+    /**
+     * Build a lightweight, same-class stand-in for a Composite-nested boolean, renamed to its path
+     * key. A search form only needs the name (which becomes the form field / filter key), the type
+     * (which drives the widget dispatch) and the {@code searchable} flag; it never touches the value,
+     * handler or validation rules of this stand-in - so, unlike a full {@code getAttributePrototype()}
+     * clone, this neither depends on the attribute having a handler nor drags along unused state.
+     * @param source the real nested boolean-like attribute.
+     * @param pathKey the full path key {@code <composite>_<boolean>} to expose as its name.
+     * @return a new attribute of the same concrete class, so {@code instanceof BooleanAttribute} holds.
+     */
+    private static AttributeInterface nestedBooleanView(AttributeInterface source, String pathKey) {
+        try {
+            AttributeInterface view = source.getClass().getDeclaredConstructor().newInstance();
+            view.setName(pathKey);
+            view.setType(source.getType());
+            view.setSearchable(source.isSearchable());
+            return view;
+        } catch (ReflectiveOperationException e) {
+            throw new EntRuntimeException("Error creating nested boolean search view for '" + pathKey + "'", e);
+        }
     }
 
     private static AttributeInterface resolve(List<AttributeInterface> attributes, String path, String key) {

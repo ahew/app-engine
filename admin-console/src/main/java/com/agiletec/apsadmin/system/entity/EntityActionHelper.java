@@ -25,6 +25,7 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 
+import com.agiletec.aps.system.common.entity.NestedBooleanSearchSupport;
 import com.agiletec.aps.system.common.entity.model.ApsEntity;
 import com.agiletec.aps.system.common.entity.model.AttributeFieldError;
 import com.agiletec.aps.system.common.entity.model.AttributeTracer;
@@ -37,6 +38,7 @@ import com.agiletec.aps.system.common.entity.model.attribute.BooleanAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.DateAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.ITextAttribute;
 import com.agiletec.aps.system.common.entity.model.attribute.NumberAttribute;
+import com.agiletec.aps.system.common.entity.model.attribute.ThreeStateAttribute;
 import com.agiletec.aps.util.CheckFormatUtil;
 import com.agiletec.aps.util.DateConverter;
 import com.agiletec.apsadmin.system.BaseActionHelper;
@@ -52,7 +54,10 @@ import org.apache.struts2.ActionSupport;
 public class EntityActionHelper extends BaseActionHelper implements IEntityActionHelper, BeanFactoryAware {
 
 	private static final EntLogger _logger = EntLogFactory.getSanitizedLogger(EntityActionHelper.class);
-	
+
+	/** Form value submitted by the ThreeState search selector for the "Not set" (unset) option. */
+	private static final String THREE_STATE_NOT_SET_VALUE = "none";
+
 	@Override
 	public void updateEntity(IApsEntity currentEntity, HttpServletRequest request) {
 		try {
@@ -192,7 +197,10 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 		if (null == prototype) {
 			return filters;
 		}
-		List<AttributeInterface> contentAttributes = prototype.getAttributeList();
+		// Same flattened view the search form is built from: searchable top-level attributes plus
+		// Composite-nested boolean-like attributes keyed by "<composite>_<boolean>". Iterating the
+		// identical list guarantees the parser resolves exactly the field names the form submitted.
+		List<AttributeInterface> contentAttributes = NestedBooleanSearchSupport.collectSearchable(prototype);
 		for (int i = 0; i < contentAttributes.size(); i++) {
 			AttributeInterface attribute = contentAttributes.get(i);
 			if (attribute.isActive() && attribute.isSearchable()) {
@@ -207,6 +215,15 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 					Date dateEnd = this.getDateSearchFormValue(entityFinderAction, attribute.getName(), "_dateEndFieldName", false);
 					if (null != dateStart || null != dateEnd) {
 						EntitySearchFilter filterToAdd = new EntitySearchFilter(attribute.getName(), true, dateStart, dateEnd);
+						filters = this.addFilter(filters, filterToAdd);
+					}
+				} else if (attribute instanceof ThreeStateAttribute) {
+					// ThreeState (tested before BooleanAttribute, which it extends) has three states:
+					// "true"/"false" filter by value; "none" ("Not set") matches the unset state, which
+					// on the DB search path is the ABSENCE of a record (ThreeState writes no row when
+					// unset) - so it is queried via the null option, not a value; blank means "Any".
+					EntitySearchFilter filterToAdd = this.buildThreeStateFilter(entityFinderAction, attribute.getName());
+					if (null != filterToAdd) {
 						filters = this.addFilter(filters, filterToAdd);
 					}
 				} else if (attribute instanceof BooleanAttribute) {
@@ -231,6 +248,14 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 	@Override
 	public String[] getAttributeFilterFieldName(ApsEntity prototype, String attrName) {
 		AbstractAttribute attr = (AbstractAttribute) prototype.getAttribute(attrName);
+		if (null == attr) {
+			// Not a top-level attribute: it may be a Composite-nested boolean addressed by its
+			// path key "<composite>_<boolean>". Resolve it so the remembered search round-trips.
+			attr = (AbstractAttribute) NestedBooleanSearchSupport.resolveNestedBooleanByKey(prototype, attrName);
+		}
+		if (null == attr) {
+			return null;
+		}
 		if (attr.isTextAttribute()) {
 			return new String[] {attrName + "_textFieldName"};
 		} else if (attr instanceof DateAttribute) {
@@ -243,6 +268,26 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 		return null;
 	}
 	
+    /**
+     * Build the search filter for a ThreeState attribute from its {@code _booleanFieldName} form field.
+     * Blank -&gt; {@code null} ("Any", no filter). {@code "none"} ("Not set") -&gt; a null-option filter,
+     * because an unset ThreeState leaves no DB search record. {@code "true"}/{@code "false"} -&gt; a value
+     * filter, as for a plain boolean.
+     */
+    private EntitySearchFilter buildThreeStateFilter(AbstractApsEntityFinderAction entityFinderAction, String attrName) {
+        String value = entityFinderAction.getSearchFormFieldValue(attrName + "_booleanFieldName");
+        if (null == value || value.trim().length() == 0) {
+            return null;
+        }
+        value = value.trim();
+        if (THREE_STATE_NOT_SET_VALUE.equalsIgnoreCase(value)) {
+            EntitySearchFilter filter = new EntitySearchFilter(attrName, true);
+            filter.setNullOption(true);
+            return filter;
+        }
+        return new EntitySearchFilter(attrName, true, value, false);
+    }
+
     private Date getDateSearchFormValue(AbstractApsEntityFinderAction entityFinderAction,
             String fieldName, String dateFieldNameSuffix, boolean start) {
         String inputFormName = fieldName + dateFieldNameSuffix;
