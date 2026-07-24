@@ -16,6 +16,7 @@ package com.agiletec.apsadmin.system.entity;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
@@ -88,10 +89,13 @@ class EntityActionHelperNestedBooleanTest {
     }
 
     @Test
-    void getAttributeFilterFieldName_shouldReturnNullForUnknownKey() {
-        // a key that is neither a top-level attribute nor a resolvable nested boolean: no NPE, just null
+    void getAttributeFilterFieldName_shouldReturnEmptyArrayForUnknownKey() {
+        // a key that is neither a top-level attribute nor a resolvable nested boolean: no NPE and,
+        // per Sonar S1168, an empty array (never null) - the caller treats it as "no field names"
         ApsEntity prototype = entity(composite("Composite", booleanAttr("Boolean", true)));
-        assertNull(helper.getAttributeFilterFieldName(prototype, "Composite_Missing"));
+        String[] result = helper.getAttributeFilterFieldName(prototype, "Composite_Missing");
+        assertNotNull(result);
+        assertEquals(0, result.length);
     }
 
     // --- ThreeState (Any / Yes / No / Not set) -----------------------------

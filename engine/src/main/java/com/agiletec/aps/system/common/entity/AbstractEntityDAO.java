@@ -230,37 +230,51 @@ public abstract class AbstractEntityDAO extends AbstractDAO implements IEntityDA
 	private void addAttributeSearchRecord(String id, AttributeInterface attribute, String path,
 			boolean listAncestor, PreparedStatement stat) throws Throwable {
 		if (attribute.isSimple()) {
-			String attrName = (!listAncestor && null != path
-					&& NestedBooleanSearchSupport.isIndexableNestedBoolean(attribute))
-					? path + "_" + attribute.getName()
-					: attribute.getName();
-			List<AttributeSearchInfo> infos = attribute.getSearchInfos(this.getLangManager().getLangs());
-			if (attribute.isSearchable() && null != infos) {
-				this.addAttributeSearchInfoRecords(id, attrName, infos, stat);
-			}
+			this.addSimpleAttributeSearchRecord(id, attribute, path, listAncestor, stat);
 		} else {
-			List<AttributeInterface> children = ((AbstractComplexAttribute) attribute).getAttributes();
-			if (null == children) {
-				return;
-			}
-			boolean composite = (attribute instanceof CompositeAttribute) && !listAncestor;
-			String childPath = null;
-			if (composite) {
-				childPath = (null == path) ? attribute.getName() : path + "_" + attribute.getName();
-			}
-			boolean childListAncestor = listAncestor || !(attribute instanceof CompositeAttribute);
-			for (int i = 0; i < children.size(); i++) {
-				this.addAttributeSearchRecord(id, children.get(i), childPath, childListAncestor, stat);
-			}
+			this.descendComplexAttributeSearchRecords(id, attribute, path, listAncestor, stat);
+		}
+	}
+
+	private void addSimpleAttributeSearchRecord(String id, AttributeInterface attribute, String path,
+			boolean listAncestor, PreparedStatement stat) throws SQLException {
+		if (!attribute.isSearchable()) {
+			return;
+		}
+		List<AttributeSearchInfo> infos = attribute.getSearchInfos(this.getLangManager().getLangs());
+		if (null == infos) {
+			return;
+		}
+		String attrName = (!listAncestor && null != path
+				&& NestedBooleanSearchSupport.isIndexableNestedBoolean(attribute))
+				? path + "_" + attribute.getName()
+				: attribute.getName();
+		this.addAttributeSearchInfoRecords(id, attrName, infos, stat);
+	}
+
+	private void descendComplexAttributeSearchRecords(String id, AttributeInterface attribute, String path,
+			boolean listAncestor, PreparedStatement stat) throws Throwable {
+		List<AttributeInterface> children = ((AbstractComplexAttribute) attribute).getAttributes();
+		if (null == children) {
+			return;
+		}
+		boolean composite = (attribute instanceof CompositeAttribute) && !listAncestor;
+		String childPath = composite
+				? ((null == path) ? attribute.getName() : path + "_" + attribute.getName())
+				: null;
+		boolean childListAncestor = listAncestor || !(attribute instanceof CompositeAttribute);
+		for (AttributeInterface child : children) {
+			this.addAttributeSearchRecord(id, child, childPath, childListAncestor, stat);
 		}
 	}
 
 	private void addAttributeSearchInfoRecords(String id, String attrName,
 			List<AttributeSearchInfo> infos, PreparedStatement stat) throws SQLException {
-		for (int i = 0; i < infos.size(); i++) {
-			AttributeSearchInfo searchInfo = infos.get(i);
-			stat.setString(1, id);
-			stat.setString(2, attrName);
+		// id and attrname are invariant across the info rows of this attribute; set them once and let
+		// the per-row columns (3-6) be overwritten each iteration before addBatch().
+		stat.setString(1, id);
+		stat.setString(2, attrName);
+		for (AttributeSearchInfo searchInfo : infos) {
 			stat.setString(3, searchInfo.getString());
 			if (searchInfo.getDate() != null) {
 				stat.setTimestamp(4, new java.sql.Timestamp(searchInfo.getDate().getTime()));
@@ -270,7 +284,6 @@ public abstract class AbstractEntityDAO extends AbstractDAO implements IEntityDA
 			stat.setBigDecimal(5, searchInfo.getBigDecimal());
 			stat.setString(6, searchInfo.getLangCode());
 			stat.addBatch();
-			stat.clearParameters();
 		}
 	}
 	

@@ -51,7 +51,7 @@ class ResourceManagerTest {
     private ResourceManager resourceManager;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         AttachResource mockAttachResource = mock(AttachResource.class);
         lenient().when(mockAttachResource.getType()).thenReturn("Attach");
         lenient().when(mockAttachResource.getResourcePrototype()).thenReturn(mockAttachResource);

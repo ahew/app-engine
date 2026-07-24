@@ -55,15 +55,15 @@ class EntitySearchFilterNestedBooleanTest {
     @Test
     void shouldRejectUnknownKey() {
         ApsEntity prototype = entity(composite("address", booleanAttr("certified", true, Boolean.TRUE)));
-        assertThrows(RuntimeException.class, () -> EntitySearchFilter.getInstance(prototype,
-                attributeFilterProps("address_missing", "true")));
+        Properties props = attributeFilterProps("address_missing", "true");
+        assertThrows(RuntimeException.class, () -> EntitySearchFilter.getInstance(prototype, props));
     }
 
     @Test
     void shouldNotResolveListReachedBoolean() {
         ApsEntity prototype = entity(monolist("tags", booleanAttr("flag", true, Boolean.TRUE)));
-        assertThrows(RuntimeException.class, () -> EntitySearchFilter.getInstance(prototype,
-                attributeFilterProps("tags_flag", "true")));
+        Properties props = attributeFilterProps("tags_flag", "true");
+        assertThrows(RuntimeException.class, () -> EntitySearchFilter.getInstance(prototype, props));
     }
 
     // --- helpers -----------------------------------------------------------

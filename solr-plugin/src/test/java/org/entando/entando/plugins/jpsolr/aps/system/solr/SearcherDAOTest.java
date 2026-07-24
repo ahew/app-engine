@@ -16,8 +16,10 @@ import java.util.TimeZone;
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
+import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
 import org.entando.entando.aps.system.services.searchengine.SearchEngineFilter;
+import org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrFields;
 import org.entando.entando.aps.system.services.searchengine.SearchEngineFilter.TextSearchOption;
 import org.entando.entando.plugins.jpsolr.aps.system.solr.model.SolrSearchEngineFilter;
 import org.junit.jupiter.api.Assertions;
@@ -501,6 +503,32 @@ class SearcherDAOTest {
         Assertions.assertEquals(
                 "+(+entity_created:*) +(en_key:value) +((en_key1:value1) (en_key2:value2)) +(entity_group:free)",
                 query.getQuery());
+    }
+
+    @Test
+    void shouldSkipDocumentWithoutIdFieldInsteadOfThrowingNpe() throws Exception {
+        mockDefaultLang();
+
+        SolrDocument withId = new SolrDocument();
+        withId.addField(SolrFields.SOLR_CONTENT_ID_FIELD_NAME, "ART1");
+        SolrDocument withoutId = new SolrDocument(); // no id field -> doc.get(id) returns null
+
+        QueryResponse queryResponse = mock(QueryResponse.class);
+        SolrDocumentList documents = new SolrDocumentList();
+        documents.add(withId);
+        documents.add(withoutId);
+        documents.setNumFound(2);
+        when(queryResponse.getResults()).thenReturn(documents);
+        ArgumentCaptor<SolrQuery> queryCaptor = ArgumentCaptor.forClass(SolrQuery.class);
+        when(solrClient.query(any(), queryCaptor.capture())).thenReturn(queryResponse);
+
+        SearchEngineFilter[] filters = new SearchEngineFilter[]{
+                new SearchEngineFilter("key", true, "value", null)};
+
+        // the id-less document must be skipped, not NPE (SolrDocument.get is nullable)
+        List<String> ids = searcherDAO.searchContentsId(filters, new SearchEngineFilter[]{}, new ArrayList<>());
+
+        Assertions.assertEquals(List.of("ART1"), ids);
     }
 
     private void testSearchFacetedContents(SearchEngineFilter[] filters, SearchEngineFilter[] categories,

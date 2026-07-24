@@ -254,7 +254,7 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 			attr = (AbstractAttribute) NestedBooleanSearchSupport.resolveNestedBooleanByKey(prototype, attrName);
 		}
 		if (null == attr) {
-			return null;
+			return new String[0];
 		}
 		if (attr.isTextAttribute()) {
 			return new String[] {attrName + "_textFieldName"};
@@ -265,7 +265,7 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
 		} else if (attr instanceof BooleanAttribute) {
 			return new String[] {attrName + "_booleanFieldName"};
 		}
-		return null;
+		return new String[0];
 	}
 	
     /**
@@ -276,7 +276,7 @@ public class EntityActionHelper extends BaseActionHelper implements IEntityActio
      */
     private EntitySearchFilter buildThreeStateFilter(AbstractApsEntityFinderAction entityFinderAction, String attrName) {
         String value = entityFinderAction.getSearchFormFieldValue(attrName + "_booleanFieldName");
-        if (null == value || value.trim().length() == 0) {
+        if (null == value || value.trim().isEmpty()) {
             return null;
         }
         value = value.trim();

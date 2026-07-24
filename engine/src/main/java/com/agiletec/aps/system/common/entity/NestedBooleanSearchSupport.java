@@ -193,26 +193,34 @@ public final class NestedBooleanSearchSupport {
         if (null == attributes) {
             return;
         }
-        for (int i = 0; i < attributes.size(); i++) {
-            AttributeInterface attribute = attributes.get(i);
+        for (AttributeInterface attribute : attributes) {
             if (null == keyPath) {
-                if (attribute.isActive() && attribute.isSearchable()) {
-                    visitor.visit(attribute, attribute.getName(), attribute.getName(), true);
-                }
-                if (attribute instanceof CompositeAttribute) {
-                    walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
-                            attribute.getName(), attribute.getName(), visitor);
-                }
+                visitTopLevel(attribute, visitor);
             } else {
-                if (attribute.isSimple() && isIndexableNestedBoolean(attribute) && attribute.isSearchable()) {
-                    visitor.visit(attribute, keyPath + "_" + attribute.getName(),
-                            labelPath + LABEL_SEPARATOR + attribute.getName(), false);
-                } else if (attribute instanceof CompositeAttribute) {
-                    walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
-                            keyPath + "_" + attribute.getName(),
-                            labelPath + LABEL_SEPARATOR + attribute.getName(), visitor);
-                }
+                visitNested(attribute, keyPath, labelPath, visitor);
             }
+        }
+    }
+
+    private static void visitTopLevel(AttributeInterface attribute, SearchableVisitor visitor) {
+        if (attribute.isActive() && attribute.isSearchable()) {
+            visitor.visit(attribute, attribute.getName(), attribute.getName(), true);
+        }
+        if (attribute instanceof CompositeAttribute) {
+            walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
+                    attribute.getName(), attribute.getName(), visitor);
+        }
+    }
+
+    private static void visitNested(AttributeInterface attribute, String keyPath, String labelPath,
+            SearchableVisitor visitor) {
+        if (attribute.isSimple() && isIndexableNestedBoolean(attribute) && attribute.isSearchable()) {
+            visitor.visit(attribute, keyPath + "_" + attribute.getName(),
+                    labelPath + LABEL_SEPARATOR + attribute.getName(), false);
+        } else if (attribute instanceof CompositeAttribute) {
+            walkSearchable(((AbstractComplexAttribute) attribute).getAttributes(),
+                    keyPath + "_" + attribute.getName(),
+                    labelPath + LABEL_SEPARATOR + attribute.getName(), visitor);
         }
     }
 

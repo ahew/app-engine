@@ -2333,14 +2333,10 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
 
             batchContentStatusRequest.getCodes().add(newContentId3);
 
-            batchContentStatusRequest.getCodes().forEach(code -> {
-                try {
-                    Assertions.assertNotNull(this.contentManager.loadContent(code, false));
-                    Assertions.assertNull(this.contentManager.loadContent(code, true));
-                } catch (Exception e) {
-                    Assertions.fail();
-                }
-            });
+            batchContentStatusRequest.getCodes().forEach(code -> Assertions.assertDoesNotThrow(() -> {
+                Assertions.assertNotNull(this.contentManager.loadContent(code, false));
+                Assertions.assertNull(this.contentManager.loadContent(code, true));
+            }));
 
             result = mockMvc
                     .perform(put("/plugins/cms/contents/status")
@@ -2349,14 +2345,10 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
                             .header("Authorization", "Bearer " + accessToken));
             result.andExpect(status().isOk());
 
-            batchContentStatusRequest.getCodes().forEach(code -> {
-                try {
-                    Assertions.assertNotNull(this.contentManager.loadContent(code, false));
-                    Assertions.assertNotNull(this.contentManager.loadContent(code, true));
-                } catch (Exception e) {
-                    Assertions.fail();
-                }
-            });
+            batchContentStatusRequest.getCodes().forEach(code -> Assertions.assertDoesNotThrow(() -> {
+                Assertions.assertNotNull(this.contentManager.loadContent(code, false));
+                Assertions.assertNotNull(this.contentManager.loadContent(code, true));
+            }));
 
             batchContentStatusRequest.setStatus("draft");
 
@@ -2367,14 +2359,10 @@ class ContentControllerIntegrationTest extends AbstractControllerIntegrationTest
                             .header("Authorization", "Bearer " + accessToken));
             result.andExpect(status().isOk());
 
-            batchContentStatusRequest.getCodes().forEach(code -> {
-                try {
-                    Assertions.assertNotNull(this.contentManager.loadContent(code, false));
-                    Assertions.assertNull(this.contentManager.loadContent(code, true));
-                } catch (Exception e) {
-                    Assertions.fail();
-                }
-            });
+            batchContentStatusRequest.getCodes().forEach(code -> Assertions.assertDoesNotThrow(() -> {
+                Assertions.assertNotNull(this.contentManager.loadContent(code, false));
+                Assertions.assertNull(this.contentManager.loadContent(code, true));
+            }));
 
         } finally {
             if (null != newContentId1) {

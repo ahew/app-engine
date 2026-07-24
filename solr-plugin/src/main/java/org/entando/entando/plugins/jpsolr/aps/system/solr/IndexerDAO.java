@@ -118,20 +118,31 @@ public class IndexerDAO implements ISolrIndexerDAO {
         for (String groupName : entity.getGroups()) {
             document.addField(SolrFields.SOLR_CONTENT_GROUP_FIELD_NAME, groupName);
         }
-        if (entity instanceof Content) {
-            if (null != entity.getDescription()) {
-                document.addField(SolrFields.SOLR_CONTENT_DESCRIPTION_FIELD_NAME, entity.getDescription());
-            }
-            Date creation = ((Content) entity).getCreated();
-            Date lastModify =
-                    (null != ((Content) entity).getLastModified()) ? ((Content) entity).getLastModified() : creation;
-            if (null != creation) {
-                document.addField(SolrFields.SOLR_CONTENT_CREATION_FIELD_NAME, creation);
-            }
-            if (null != lastModify) {
-                document.addField(SolrFields.SOLR_CONTENT_LAST_MODIFY_FIELD_NAME, lastModify);
-            }
+        this.addContentMetadata(entity, document);
+        this.indexAttributes(entity, document);
+        this.indexCategories(entity, document);
+        return document;
+    }
+
+    private void addContentMetadata(IApsEntity entity, SolrInputDocument document) {
+        if (!(entity instanceof Content)) {
+            return;
         }
+        Content content = (Content) entity;
+        if (null != entity.getDescription()) {
+            document.addField(SolrFields.SOLR_CONTENT_DESCRIPTION_FIELD_NAME, entity.getDescription());
+        }
+        Date creation = content.getCreated();
+        Date lastModify = (null != content.getLastModified()) ? content.getLastModified() : creation;
+        if (null != creation) {
+            document.addField(SolrFields.SOLR_CONTENT_CREATION_FIELD_NAME, creation);
+        }
+        if (null != lastModify) {
+            document.addField(SolrFields.SOLR_CONTENT_LAST_MODIFY_FIELD_NAME, lastModify);
+        }
+    }
+
+    private void indexAttributes(IApsEntity entity, SolrInputDocument document) {
         for (AttributeInterface currentAttribute : entity.getAttributeList()) {
             Object value = currentAttribute.getValue();
             // An uninitialized ThreeStateAttribute must still reach indexAttribute so it is
@@ -144,8 +155,6 @@ public class IndexerDAO implements ISolrIndexerDAO {
                 this.indexAttribute(document, currentAttribute, lang);
             }
         }
-        this.indexCategories(entity, document);
-        return document;
     }
 
     protected void indexCategories(IApsEntity entity, SolrInputDocument document) {

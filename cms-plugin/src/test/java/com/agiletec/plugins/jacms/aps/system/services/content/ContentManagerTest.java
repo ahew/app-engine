@@ -76,7 +76,7 @@ class ContentManagerTest {
     private ContentManager contentManager;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         MockitoAnnotations.initMocks(this);
         this.contentManager.setEntityClassName(className);
         this.contentManager.setConfigItemName(JacmsSystemConstants.CONFIG_ITEM_CONTENT_TYPES);
