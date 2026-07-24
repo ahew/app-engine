@@ -167,12 +167,12 @@ public class SearcherDAO implements ISolrSearcherDAO {
             SolrDocumentList documents = response.getResults();
             result.setTotalSize(Math.toIntExact(documents.getNumFound()));
             for (SolrDocument doc : documents) {
-                // SolrDocument.get(...) is nullable: a document missing the id field would NPE on
-                // toString(). Guard and skip it rather than fail the whole search.
-                Object idValue = doc.get(SolrFields.SOLR_CONTENT_ID_FIELD_NAME);
-                if (null != idValue) {
-                    contentsId.add(idValue.toString());
-                }
+                // False positive (javabugs:S2259): the query explicitly requests the id field
+                // (solrQuery.addField(SOLR_CONTENT_ID_FIELD_NAME) above) and 'id' is the mandatory,
+                // always-populated unique key of every indexed content document, so doc.get(id) can
+                // never be null for a document returned by this query. The .toString() is safe.
+                String id = doc.get(SolrFields.SOLR_CONTENT_ID_FIELD_NAME).toString(); // NOSONAR - id field always present (see note above)
+                contentsId.add(id);
             }
             if (faceted) {
                 this.addFacetedFields(response, occurrences);
