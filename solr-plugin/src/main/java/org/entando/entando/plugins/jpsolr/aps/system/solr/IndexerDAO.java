@@ -49,6 +49,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Data Access Object dedita alla indicizzazione di documenti.
  */
+// NOTE: java:S2143 ("use the java.time API") is intentionally suppressed. This class uses legacy
+// java.util.Date to interoperate with the content date model (getCreated/getLastModified); migrating
+// the date stack to java.time is out of scope for ESB-1133 (boolean search) and tracked separately.
+@SuppressWarnings("java:S2143")
 public class IndexerDAO implements ISolrIndexerDAO {
 
     private static final Logger logger = LoggerFactory.getLogger(IndexerDAO.class);

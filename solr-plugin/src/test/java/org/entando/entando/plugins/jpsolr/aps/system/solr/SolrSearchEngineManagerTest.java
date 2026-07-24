@@ -67,6 +67,10 @@ class SolrSearchEngineManagerTest {
     private HttpSolrClient solrClient;
 
     @BeforeEach
+    // NOTE: java:S9024 ("use @InjectMocks") intentionally suppressed - false positive here: the object
+    // under test is assembled from a mockConstruction of HttpSolrClient.Builder plus explicit setter
+    // wiring (afterPropertiesSet), which @InjectMocks cannot express.
+    @SuppressWarnings("java:S9024")
     void setUp() throws Exception {
         mockedConstructionSolrClientBuilder = mockConstruction(HttpSolrClient.Builder.class,
                 (builder, context) -> {

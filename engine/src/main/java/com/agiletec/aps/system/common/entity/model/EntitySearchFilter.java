@@ -41,6 +41,10 @@ import com.agiletec.aps.util.DateConverter;
  * This class implements a filter to search among entities.
  * @author E.Santoboni
  */
+// NOTE: java:S2143 ("use the java.time API") is intentionally suppressed. This filter model uses legacy
+// java.util.Date/SimpleDateFormat for its date value/serialization contract; migrating it to java.time
+// is out of scope for ESB-1133 (boolean search) and tracked separately.
+@SuppressWarnings("java:S2143")
 public class EntitySearchFilter<T> extends FieldSearchFilter implements Serializable {
 
 	private static final EntLogger _logger = EntLogFactory.getSanitizedLogger(EntitySearchFilter.class);

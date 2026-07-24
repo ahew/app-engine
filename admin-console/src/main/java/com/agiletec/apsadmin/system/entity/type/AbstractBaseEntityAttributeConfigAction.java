@@ -48,6 +48,10 @@ import org.springframework.beans.factory.ListableBeanFactory;
  * Base action for Configure Entity Attributes.
  * @author E.Santoboni
  */
+// NOTE: java:S2143 ("use the java.time API") is intentionally suppressed. This date-range attribute
+// config action is inherently built on java.util.Date (range start/end/equal fields); migrating it to
+// java.time is out of scope for ESB-1133 (boolean search) and tracked separately.
+@SuppressWarnings("java:S2143")
 public class AbstractBaseEntityAttributeConfigAction extends BaseAction implements BeanFactoryAware {
 
 	private static final EntLogger _logger = EntLogFactory.getSanitizedLogger(AbstractBaseEntityAttributeConfigAction.class);

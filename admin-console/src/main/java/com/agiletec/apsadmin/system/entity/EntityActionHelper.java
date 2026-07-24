@@ -51,6 +51,10 @@ import org.apache.struts2.ActionSupport;
  * classes which handle elements built with the "ApsEntity' entries.
  * @author E.Santoboni
  */
+// NOTE: java:S2143 ("use the java.time API") is intentionally suppressed. Legacy java.util.Date is used
+// only to parse the date-range search form fields (via DateConverter); java.time migration is out of
+// scope for ESB-1133 (boolean search) and tracked separately.
+@SuppressWarnings("java:S2143")
 public class EntityActionHelper extends BaseActionHelper implements IEntityActionHelper, BeanFactoryAware {
 
 	private static final EntLogger _logger = EntLogFactory.getSanitizedLogger(EntityActionHelper.class);

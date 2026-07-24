@@ -60,6 +60,10 @@ import org.springframework.beans.factory.InitializingBean;
  * @author E.Santoboni
  */
 @Slf4j
+// NOTE: java:S2143 ("use the java.time API") is intentionally suppressed. Legacy java.util.Date is
+// used only to stamp a reload timestamp (new Date()); java.time migration is out of scope for
+// ESB-1133 (boolean search) and tracked separately.
+@SuppressWarnings("java:S2143")
 public class SolrSearchEngineManager extends SearchEngineManager
         implements ISolrSearchEngineManager, PublicContentChangedObserver, EntityTypesChangingObserver,
         InitializingBean {
