@@ -150,12 +150,18 @@ for m in "${SELECTED[@]}"; do
     fi
 done
 
-# --- build the -pl argument (skip -pl when everything is selected) ---------
-PL_ARGS=()
+# --- selection mode: whole reactor vs a subset -----------------------------
+# NOTE: for a subset we deliberately DO NOT test with '-am'. '-am' ("also make")
+# would run the *test* phase of every upstream dependency module too, i.e. test
+# far more than the user picked. Instead we build the deps without tests first
+# (below) and then test only the selected modules.
+SUBSET=0
+MODULE_CSV=""
 if [[ "${#SELECTED[@]}" -lt "${#MODULES[@]}" ]]; then
+    SUBSET=1
     MODULE_CSV="$(IFS=,; echo "${SELECTED[*]}")"
-    PL_ARGS=(-pl "$MODULE_CSV" -am)   # -am: also build upstream deps the tests need
 fi
+DEPS_LOG="$RESULTS_DIR/reactor-deps-$TS.log"
 
 hr
 say "${c_bold}About to test:${c_off} ${SELECTED[*]}"
@@ -167,17 +173,48 @@ mkdir -p "$RESULTS_DIR"
 # --- run the tests ---------------------------------------------------------
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
     say "${c_yellow}DRY_RUN:${c_off} would execute:"
-    say "  $MVN_BIN $MVN_OPTS -P$PROFILE -fae ${PL_ARGS[*]} test"
+    if [[ "$SUBSET" -eq 1 ]]; then
+        say "  [1/2 build deps, no tests] $MVN_BIN $MVN_OPTS -pl $MODULE_CSV -am install -DskipTests"
+        say "  [2/2 test selected only ]  $MVN_BIN $MVN_OPTS -P$PROFILE -fae -pl $MODULE_CSV test"
+    else
+        say "  $MVN_BIN $MVN_OPTS -P$PROFILE -fae test"
+    fi
     exit 0
 fi
 
-say "${c_bold}Running tests...${c_off}"
-hr
 START_EPOCH="$(date +%s)"
 set -f
-# shellcheck disable=SC2086
-"$MVN_BIN" $MVN_OPTS -P"$PROFILE" -fae "${PL_ARGS[@]}" test 2>&1 | tee "$LOG_FILE"
-MVN_STATUS="${PIPESTATUS[0]}"
+if [[ "$SUBSET" -eq 1 ]]; then
+    # Phase 1: compile+install the selected modules AND their upstream deps, WITHOUT
+    # running tests (-DskipTests still builds the test-jars downstream tests need),
+    # so phase 2 can resolve every dependency from the local repo.
+    say "${c_bold}[1/2] Building selected modules + upstream dependencies (no tests)...${c_off}"
+    say "      deps log: $DEPS_LOG"
+    hr
+    # shellcheck disable=SC2086
+    "$MVN_BIN" $MVN_OPTS -pl "$MODULE_CSV" -am install -DskipTests 2>&1 | tee "$DEPS_LOG"
+    DEPS_STATUS="${PIPESTATUS[0]}"
+    if [[ "$DEPS_STATUS" -ne 0 ]]; then
+        set +f
+        hr
+        say "${c_red}${c_bold}Dependency build failed — cannot run the selected tests.${c_off}"
+        say "  See $DEPS_LOG"
+        exit "$DEPS_STATUS"
+    fi
+    # Phase 2: run tests for the SELECTED modules only (no -am, so deps are NOT re-tested).
+    say ""
+    say "${c_bold}[2/2] Running tests for the selected module(s) only: ${SELECTED[*]}${c_off}"
+    hr
+    # shellcheck disable=SC2086
+    "$MVN_BIN" $MVN_OPTS -P"$PROFILE" -fae -pl "$MODULE_CSV" test 2>&1 | tee "$LOG_FILE"
+    MVN_STATUS="${PIPESTATUS[0]}"
+else
+    say "${c_bold}Running tests for all reactor modules...${c_off}"
+    hr
+    # shellcheck disable=SC2086
+    "$MVN_BIN" $MVN_OPTS -P"$PROFILE" -fae test 2>&1 | tee "$LOG_FILE"
+    MVN_STATUS="${PIPESTATUS[0]}"
+fi
 set +f
 ELAPSED=$(( $(date +%s) - START_EPOCH ))
 
@@ -191,7 +228,8 @@ if grep -q "Reactor Summary" "$LOG_FILE"; then
         | sed -n '/Reactor Summary/,/^\[INFO\] -\{20,\}$/p' \
         | grep -E "SUCCESS|FAILURE|SKIPPED" | sed -E 's/^\[INFO\] /  /'
 else
-    say "  (no reactor summary — the build may have failed before running modules)"
+    say "  (no multi-module reactor summary — single module selected, or the build stopped early;"
+    say "   see the test totals and the BUILD status below)"
 fi
 
 say ""
