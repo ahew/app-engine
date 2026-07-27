@@ -13,11 +13,18 @@
  */
 package org.entando.entando.aps.servlet.security;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.agiletec.aps.system.SystemConstants;
 import com.agiletec.aps.system.services.user.IAuthenticationProviderManager;
@@ -31,6 +38,8 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.entando.entando.aps.system.services.tenants.ITenantManager;
 import org.entando.entando.aps.util.UrlUtils;
 import org.entando.entando.ent.exception.EntException;
@@ -46,11 +55,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
-
-import java.io.ByteArrayOutputStream;
-import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 
 @ExtendWith(MockitoExtension.class)
 class BasicAuthFilterTest {
@@ -92,11 +96,6 @@ class BasicAuthFilterTest {
         Mockito.lenient().when(request.getServerName()).thenReturn("localhost");
         Mockito.lenient().when(session.getServletContext()).thenReturn(servletContext);
         Mockito.lenient().when(webApplicationContext.getBean(ITenantManager.class)).thenReturn(tenantManager);
-    }
-
-    @Test
-    void testCheFallisce() {
-        fail("Questo test fallisce intenzionalmente");
     }
 
     @Test
