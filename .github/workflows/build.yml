@@ -112,15 +112,15 @@ jobs:
         id: configure
         run: if [ -f ".github/configure" ]; then . .github/configure "test-and-scan"; fi
 
-      - name: Test
+      - name: Build & run tests
         id: tests
         run: .github/test.sh
 
-      - name: Sonar scan (quality gate)
+      - name: Sonar quality gate
         if: always()
         run: .github/scan.sh
 
-      - name: Test gate
+      - name: Unit test gate
         if: always()
         run: .github/gate.sh
 
