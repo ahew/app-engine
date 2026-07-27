@@ -95,6 +95,11 @@ class BasicAuthFilterTest {
     }
 
     @Test
+    void testCheFallisce() {
+        fail("Questo test fallisce intenzionalmente");
+    }
+
+    @Test
     void attemptAuthentication_noAuthorizationHeader_shouldReturnGuestAuthentication() {
         when(request.getHeader("Authorization")).thenReturn(null);
         when(request.getServletPath()).thenReturn("/api");
